@@ -3,6 +3,7 @@ import 'package:shop_manager/pages/main_navigation_page.dart';
 import 'package:shop_manager/services/auth_service.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shop_manager/pages/onboarding/signup_flow_page.dart';
 class LoginPage extends StatefulWidget {
   LoginPage({
     super.key,
@@ -281,11 +282,16 @@ class _LoginPageState extends State<LoginPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children:  [
                         Text("Don't have an account?", style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w400),),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 8),
                         GestureDetector(
-                          onTap: openLink,
-                          
-                          child: Text("SignIn")),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const SignupFlowPage()),
+                            );
+                          },
+                          child: Text('Sign up', style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
                       ],
                     ),
                   ),

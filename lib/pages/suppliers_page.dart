@@ -5,6 +5,7 @@ import 'package:shop_manager/providers/supplier_providers.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/models/product.dart';
 import 'package:shop_manager/services/product_repository.dart';
+import 'package:shop_manager/pages/onboarding/import_tutorial_overlay.dart';
 class SuppliersPage extends ConsumerWidget {
   const SuppliersPage({super.key});
 
@@ -19,6 +20,10 @@ class SuppliersPage extends ConsumerWidget {
     final AsyncValue<SupplierDashboardData> dashboardAsync = ref.watch(
       supplierDashboardProvider,
     );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ImportTutorialOverlay.showIfNeeded(context);
+    });
 
     return Scaffold(
       backgroundColor: bgBottom,

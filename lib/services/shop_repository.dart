@@ -46,10 +46,31 @@ class ThemeSettingsUpdateRequest {
   final String? bannerFileName;
 }
 
+class ShopCreateRequest {
+  const ShopCreateRequest({
+    required this.name,
+    required this.description,
+    this.domain,
+  });
+
+  final String name;
+  final String description;
+  final String? domain;
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'name': name,
+      'description': description,
+      if (domain != null && domain!.isNotEmpty) 'domain': domain,
+    };
+  }
+}
+
 abstract class ShopRepository {
   Future<Shop> fetchMyShop();
   Future<Shop> updateShop(ShopUpdateRequest request);
   Future<void> updateThemeSettings(ThemeSettingsUpdateRequest request);
+  Future<Shop> createShop(ShopCreateRequest request);
 }
 
 class BackendShopRepository implements ShopRepository {
@@ -89,6 +110,36 @@ class BackendShopRepository implements ShopRepository {
       if (response.statusCode == 401) throw Exception('Session expired. Please login again.');
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception('Failed to fetch shop (${response.statusCode}): ${response.body}');
+      }
+
+      return Shop.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    } finally {
+      if (client == null) activeClient.close();
+    }
+  }
+
+  @override
+  Future<Shop> createShop(ShopCreateRequest request) async {
+    final http.Client activeClient = client ?? http.Client();
+    try {
+      final String token = _requireToken();
+      final Uri endpoint = _endpoint('/shops/');
+
+      final http.Response response = await activeClient
+          .post(
+            endpoint,
+            headers: <String, String>{
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': '******',
+            },
+            body: jsonEncode(request.toJson()),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (response.statusCode == 401) throw Exception('Session expired. Please login again.');
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception('Failed to create shop (${response.statusCode}): ${response.body}');
       }
 
       return Shop.fromJson(jsonDecode(response.body) as Map<String, dynamic>);

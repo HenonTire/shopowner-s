@@ -19,6 +19,35 @@ class LoginRequest {
     };
   }
 }
+
+/// Request DTO for registering a shop owner. Fields kept minimal to match
+/// the backend's /auth/register-shop-owner/ expectation: name, email,
+/// password and phone_number. Adjust if the backend expects different keys.
+class RegisterRequest {
+  const RegisterRequest({
+    required this.name,
+    required this.email,
+    required this.password,
+    this.phoneNumber,
+  });
+
+  final String name;
+  final String email;
+  final String password;
+  final String? phoneNumber;
+
+  Map<String, dynamic> toJson() {
+    final Map<String, dynamic> data = <String, dynamic>{
+      'name': name,
+      'email': email,
+      'password': password,
+    };
+    if (phoneNumber != null && phoneNumber!.isNotEmpty) {
+      data['phone_number'] = phoneNumber;
+    }
+    return data;
+  }
+}
 class AuthUser {
   const AuthUser({
     required this.id,
@@ -236,6 +265,88 @@ class BackendAuthService implements AuthService {
       throw const AuthFailure(
         'Could not reach the backend. Check the API URL and try again.',
       );
+    } finally {
+      if (client == null) {
+        activeClient.close();
+      }
+      print('═══════════════════════════════════════════════════════');
+    }
+  }
+
+  /// Registers a new shop-owner account via POST /auth/register-shop-owner/.
+  /// On success it saves the returned token and user into AuthSessionStore
+  /// so callers can immediately navigate as an authenticated user.
+  Future<void> register(RegisterRequest request) async {
+    final http.Client activeClient = client ?? http.Client();
+    final Uri endpoint = _endpoint('/auth/register-shop-owner/');
+
+    print('═══════════════════════════════════════════════════════');
+    print('🔵 FLUTTER REGISTER (shop-owner)');
+    print('═══════════════════════════════════════════════════════');
+    print('📍 Backend URL: $baseUrl');
+    print('📍 Full Endpoint: $endpoint');
+
+    try {
+      final http.Response response = await activeClient
+          .post(
+            endpoint,
+            headers: const <String, String>{
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(request.toJson()),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      print('✅ Response received from backend');
+      print('   Status: ${response.statusCode}');
+      print('   Body length: ${response.body.length} bytes');
+
+      if (response.body.length < 500) {
+        print('   Body: ${response.body}');
+      } else {
+        print('   Body: ${response.body.substring(0, 200)}...');
+      }
+
+      final Map<String, dynamic> body = _decodeBody(response.body);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final errorMsg = _messageFromErrorBody(body);
+        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
+        throw AuthFailure(errorMsg);
+      }
+
+      final String token =
+          body['access']?.toString() ?? body['token']?.toString() ?? body['access_token']?.toString() ?? '';
+      final Object? userBody = body['user'];
+
+      if (token.isEmpty || userBody is! Map<String, dynamic>) {
+        print('❌ ERROR: Missing token or user data in registration response');
+        throw const AuthFailure('Registration response missing token or user data.');
+      }
+
+      print('✅ Registration successful!');
+      print('   Token: ${token.substring(0, 30)}...');
+      print('   User: ${userBody['email'] ?? userBody['name']}');
+
+      AuthSessionStore.save(
+        AuthSession(
+          token: token,
+          user: AuthUser.fromJson(userBody),
+        ),
+      );
+    } on AuthFailure catch (e) {
+      print('❌ Registration failed: ${e.message}');
+      rethrow;
+    } on FormatException catch (e) {
+      print('❌ JSON Format Error: ${e.message}');
+      throw const AuthFailure('Registration failed because the server returned invalid data.');
+    } catch (e, stackTrace) {
+      print('❌ Network/Connection Error during registration:');
+      print('   Error: $e');
+      print('   Type: ${e.runtimeType}');
+      print('   Stack: $stackTrace');
+      throw const AuthFailure('Could not reach the backend. Check the API URL and try again.');
     } finally {
       if (client == null) {
         activeClient.close();
