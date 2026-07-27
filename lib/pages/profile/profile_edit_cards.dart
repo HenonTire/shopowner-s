@@ -665,7 +665,7 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
     final TextEditingController pwCtrl = TextEditingController();
     final GlobalKey<FormState> dialogFormKey = GlobalKey<FormState>();
     bool obscure = true;
-
+    final scheme = Theme.of(context).colorScheme;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
@@ -689,14 +689,26 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
                       controller: pwCtrl,
                       obscureText: obscure,
                       autofocus: true,
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        suffixIcon: IconButton(
-                          icon: Icon(obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
-                          onPressed: () => setDialogState(() => obscure = !obscure),
-                        ),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      decoration:InputDecoration(
+                      labelText: 'Password',
+                      suffixIcon: IconButton(
+                        icon: Icon(obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+                        onPressed: () => setDialogState(() => obscure = !obscure),
                       ),
+                      filled: false,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.6), width: 0.7),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.6), width: 0.7),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: scheme.primary.withOpacity(0.65), width: 1.0),
+                      ),
+                    ),
                       validator: (String? v) => (v == null || v.isEmpty) ? 'Password is required' : null,
                     ),
                   ],

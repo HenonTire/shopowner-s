@@ -5,23 +5,57 @@ import 'package:http/http.dart' as http;
 import 'package:shop_manager/models/shop.dart';
 import 'package:shop_manager/services/api_config.dart';
 import 'package:shop_manager/services/auth_service.dart';
+class ShopTheme {
+  const ShopTheme({
+    required this.id,
+    required this.name,
+    required this.slug,
+    required this.description,
+    required this.version,
+    required this.isActive,
+    this.previewImage,
+  });
+
+  final int id;
+  final String name;
+  final String slug;
+  final String description;
+  final String version;
+  final bool isActive;
+  final String? previewImage;
+
+  factory ShopTheme.fromJson(Map<String, dynamic> json) {
+    return ShopTheme(
+      id: json['id'] as int,
+      name: json['name']?.toString() ?? '',
+      slug: json['slug']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      version: json['version']?.toString() ?? '',
+      isActive: json['is_active'] == true,
+      previewImage: json['preview_image']?.toString(),
+    );
+  }
+}
 
 class ShopUpdateRequest {
   const ShopUpdateRequest({
     required this.name,
     required this.description,
     this.domain,
+    this.themeId,
   });
 
   final String name;
   final String description;
   final String? domain;
+  final int? themeId;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
       'name': name,
       'description': description,
       if (domain != null && domain!.isNotEmpty) 'domain': domain,
+      if (themeId != null) 'theme_id': themeId,
     };
   }
 }
@@ -65,12 +99,12 @@ class ShopCreateRequest {
     };
   }
 }
-
 abstract class ShopRepository {
   Future<Shop> fetchMyShop();
   Future<Shop> updateShop(ShopUpdateRequest request);
   Future<void> updateThemeSettings(ThemeSettingsUpdateRequest request);
   Future<Shop> createShop(ShopCreateRequest request);
+  Future<List<ShopTheme>> fetchThemes();
 }
 
 class BackendShopRepository implements ShopRepository {
@@ -91,7 +125,39 @@ class BackendShopRepository implements ShopRepository {
     if (token == null) throw Exception('Not authenticated. Please login first.');
     return token;
   }
+  @override
+Future<List<ShopTheme>> fetchThemes() async {
+  final http.Client activeClient = client ?? http.Client();
+  try {
+    final String token = _requireToken();
+    final http.Response response = await activeClient
+        .get(
+          _endpoint('/shops/themes/'),
+          headers: <String, String>{
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
 
+    if (response.statusCode == 401) throw Exception('Session expired. Please login again.');
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Failed to load themes (${response.statusCode}): ${response.body}');
+    }
+
+    final Object? decoded = jsonDecode(response.body);
+    final List<dynamic> list = decoded is List
+        ? decoded
+        : (decoded as Map<String, dynamic>)['results'] as List<dynamic>? ?? <dynamic>[];
+
+    return list
+        .map((dynamic e) => ShopTheme.fromJson(e as Map<String, dynamic>))
+        .where((ShopTheme t) => t.isActive)
+        .toList();
+  } finally {
+    if (client == null) activeClient.close();
+  }
+}
   @override
   Future<Shop> fetchMyShop() async {
     final http.Client activeClient = client ?? http.Client();
@@ -119,35 +185,35 @@ class BackendShopRepository implements ShopRepository {
   }
 
   @override
-  Future<Shop> createShop(ShopCreateRequest request) async {
-    final http.Client activeClient = client ?? http.Client();
-    try {
-      final String token = _requireToken();
-      final Uri endpoint = _endpoint('/shops/');
+@override
+Future<Shop> createShop(ShopCreateRequest request) async {
+  final http.Client activeClient = client ?? http.Client();
+  try {
+    final String token = _requireToken();
+    final Uri endpoint = _endpoint('/shops/');
 
-      final http.Response response = await activeClient
-          .post(
-            endpoint,
-            headers: <String, String>{
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-              'Authorization': '******',
-            },
-            body: jsonEncode(request.toJson()),
-          )
-          .timeout(const Duration(seconds: 20));
+    final http.Response response = await activeClient
+        .post(
+          endpoint,
+          headers: <String, String>{
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode(request.toJson()),
+        )
+        .timeout(const Duration(seconds: 20));
 
-      if (response.statusCode == 401) throw Exception('Session expired. Please login again.');
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception('Failed to create shop (${response.statusCode}): ${response.body}');
-      }
-
-      return Shop.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
-    } finally {
-      if (client == null) activeClient.close();
+    if (response.statusCode == 401) throw Exception('Session expired. Please login again.');
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Failed to create shop (${response.statusCode}): ${response.body}');
     }
-  }
 
+    return Shop.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  } finally {
+    if (client == null) activeClient.close();
+  }
+}
   @override
   Future<Shop> updateShop(ShopUpdateRequest request) async {
     final http.Client activeClient = client ?? http.Client();

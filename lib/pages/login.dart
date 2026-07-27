@@ -35,37 +35,37 @@ class _LoginPageState extends State<LoginPage> {
     _passwordController.dispose();
     super.dispose();
   }
+InputDecoration _inputDecoration(
+  BuildContext context, {
+  required String hintText,
+  Widget? suffixIcon,
+}) {
+  final ColorScheme scheme = Theme.of(context).colorScheme;
 
-  InputDecoration _inputDecoration(
-    BuildContext context, {
-    required String hintText,
-    Widget? suffixIcon,
-  }) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+  return InputDecoration(
+    filled: false,
+    hintText: hintText,
+    hintStyle: TextStyle(color: scheme.onSurface.withOpacity(0.8), fontSize: 14),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.5), width: 0.8),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: scheme.primary, width: 1),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Colors.red),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Colors.red, width: 1.8),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+    suffixIcon: suffixIcon,
+  );
 
-    return InputDecoration(
-      hintText: hintText,
-      hintStyle: TextStyle(color: scheme.secondary, fontSize: 14),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: scheme.secondary),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: scheme.primary, width: 1.8),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.red),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.red, width: 1.8),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      suffixIcon: suffixIcon,
-      fillColor: scheme.primary.withOpacity(0.05),
-    );
   }
     Future<void> openLink() async {
       final Uri url = Uri.parse("https://google.com");

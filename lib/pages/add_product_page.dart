@@ -89,9 +89,10 @@ class ProfileSectionCard extends StatelessWidget {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 class AddProductPage extends ConsumerStatefulWidget {
-  const AddProductPage({super.key, this.onProductSaved, this.existingProduct});
+  const AddProductPage({super.key, this.onProductSaved, this.onCancel, this.existingProduct});
 
   final VoidCallback? onProductSaved;
+  final VoidCallback? onCancel;
   final Product? existingProduct;
 
   bool get isEditing => existingProduct != null;
@@ -816,7 +817,15 @@ Future<void> _save() async {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 16),
+                        Text(
+                        'Weight and dimensions  optional.',
+                        style: AppThemes.poppins(context,
+                            fontSize: 10,
+                            color: scheme.onSurface.withOpacity(0.50),
+                            fontWeight: FontWeight.w500),
+                      ),
+                      SizedBox(height: 10),
                         Row(
                           children: <Widget>[
                             Expanded(
@@ -1214,10 +1223,15 @@ Future<void> _save() async {
                         child: OutlinedButton(
                           onPressed: _isSaving
                               ? null
-                              : () => widget.onProductSaved?.call(),
+                              : () {
+                                  if (widget.onCancel != null) {
+                                    widget.onCancel!.call();
+                                  } else {
+                                    Navigator.of(context).maybePop();
+                                  }
+                                },
                           style: OutlinedButton.styleFrom(
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 14)),
+                              padding: const EdgeInsets.symmetric(vertical: 14)),
                           child: Text(
                             'Cancel',
                             style: AppThemes.poppins(context,

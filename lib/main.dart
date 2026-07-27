@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shop_manager/pages/main_navigation_page.dart';
 import 'package:shop_manager/pages/welcome.dart';
+import 'package:shop_manager/pages/login.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 
 void main() {
@@ -30,6 +32,10 @@ class _MainAppState extends State<MainApp> {
         isDarkMode: _isDarkMode,
         onThemeChanged: _onThemeChanged,
       ),
+      routes: {
+        '/login': (context) =>  LoginPage(),
+        '/home': (context) =>  MainNavigationPage(),
+      },
       debugShowCheckedModeBanner: false,
       theme: AppThemes.lightTheme(),
       darkTheme: AppThemes.darkTheme(),

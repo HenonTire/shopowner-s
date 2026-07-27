@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shop_manager/models/supplier_models.dart';
+import 'package:shop_manager/pages/onboarding/product_tutorial_overlay.dart';
 import 'package:shop_manager/providers/supplier_providers.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/models/product.dart';
 import 'package:shop_manager/services/product_repository.dart';
-import 'package:shop_manager/pages/onboarding/import_tutorial_overlay.dart';
+
 class SuppliersPage extends ConsumerWidget {
   const SuppliersPage({super.key});
 

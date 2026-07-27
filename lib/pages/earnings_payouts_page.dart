@@ -17,8 +17,7 @@ class EarningsPayoutsPage extends ConsumerStatefulWidget {
   final ValueChanged<bool>? onThemeChanged;
 
   @override
-  ConsumerState<EarningsPayoutsPage> createState() =>
-      _EarningsPayoutsPageState();
+  ConsumerState<EarningsPayoutsPage> createState() => _EarningsPayoutsPageState();
 }
 
 class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
@@ -90,44 +89,26 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
 
   String _formatDate(DateTime value) {
     const List<String> months = <String>[
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
     ];
     return '${months[value.month - 1]} ${value.day}, ${value.year}';
   }
 
   String _shortId(String? id) {
-    if (id == null || id.isEmpty) {
-      return '-';
-    }
+    if (id == null || id.isEmpty) return '-';
     return id.length <= 8 ? id : id.substring(0, 8);
   }
 
   Color _muted(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return theme.colorScheme.onSurface.withOpacity(
-      theme.brightness == Brightness.dark ? 0.76 : 0.64,
-    );
+    return theme.colorScheme.onSurface.withOpacity(theme.brightness == Brightness.dark ? 0.76 : 0.64);
   }
 
   Color _statusColor(Object status) {
-    if (status == EarningStatus.available ||
-        status == PayoutStatus.completed) {
+    if (status == EarningStatus.available || status == PayoutStatus.completed) {
       return const Color(0xFF1B8F4D);
     }
-    if (status == EarningStatus.pendingPayout ||
-        status == PayoutStatus.requested ||
-        status == PayoutStatus.processing) {
+    if (status == EarningStatus.pendingPayout || status == PayoutStatus.requested || status == PayoutStatus.processing) {
       return const Color(0xFFB7791F);
     }
     if (status == EarningStatus.paidOut) {
@@ -138,63 +119,50 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
 
   Widget _statusBadge(BuildContext context, String label, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: color.withOpacity(0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withOpacity(0.28)),
       ),
       child: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AppThemes.poppins(
-          context,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
+        style: AppThemes.poppins(context, fontSize: 9.5, fontWeight: FontWeight.w700, color: color),
       ),
     );
   }
 
-  Widget _panel(BuildContext context, {required Widget child}) {
+  // ── Shared card chrome ──
+Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding}) {
+  final ColorScheme scheme = Theme.of(context).colorScheme;
+  return Container(
+    width: double.infinity,
+    padding: padding ?? const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: scheme.surface,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: scheme.outlineVariant.withOpacity(0.4), width: 0.2),
+    ),
+    child: child,
+  );
+}
+
+  Widget _summaryCard(BuildContext context, {required String label, required String value, required IconData icon}) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
-      ),
-      child: child,
-    );
-  }
-
-  Widget _summaryCard(
-    BuildContext context, {
-    required String label,
-    required String value,
-    required IconData icon,
-  }) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant.withOpacity(0.4), width: 0.2),
       ),
       child: Row(
         children: <Widget>[
           Container(
-            height: 34,
-            width: 34,
-            decoration: BoxDecoration(
-              color: scheme.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
+            height: 36,
+            width: 36,
+            decoration: BoxDecoration(color: scheme.primary.withOpacity(0.10), borderRadius: BorderRadius.circular(11)),
             child: Icon(icon, size: 18, color: scheme.primary),
           ),
           const SizedBox(width: 10),
@@ -203,28 +171,15 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppThemes.poppins(
-                    context,
-                    fontSize: 10,
-                    color: _muted(context),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppThemes.poppins(context, fontSize: 10, color: _muted(context), fontWeight: FontWeight.w500)),
                 const SizedBox(height: 3),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppThemes.poppins(
-                    context,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                Text(value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppThemes.poppins(context, fontSize: 13.5, fontWeight: FontWeight.w800)),
               ],
             ),
           ),
@@ -233,53 +188,32 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
     );
   }
 
-  Widget _loadingView() {
-    return const Center(child: CircularProgressIndicator());
-  }
+  Widget _loadingView() => const Center(child: CircularProgressIndicator());
 
   Widget _errorView(BuildContext context, Object error) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: _panel(
+        padding: const EdgeInsets.all(20),
+        child: _card(
           context,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(
-                Icons.cloud_off_rounded,
-                color: Theme.of(context).colorScheme.primary,
-                size: 34,
-              ),
+              Icon(Icons.cloud_off_rounded, color: scheme.primary, size: 34),
               const SizedBox(height: 10),
-              Text(
-                'Could not load payment data.',
-                textAlign: TextAlign.center,
-                style: AppThemes.poppins(
-                  context,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              Text('Could not load payment data.',
+                  textAlign: TextAlign.center, style: AppThemes.poppins(context, fontSize: 14, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               Text(
                 error.toString(),
                 textAlign: TextAlign.center,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: AppThemes.poppins(
-                  context,
-                  fontSize: 11,
-                  color: _muted(context),
-                  fontWeight: FontWeight.w500,
-                ),
+                style: AppThemes.poppins(context, fontSize: 11, color: _muted(context), fontWeight: FontWeight.w500),
               ),
               const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Retry'),
-              ),
+              TextButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh_rounded), label: const Text('Retry')),
             ],
           ),
         ),
@@ -287,63 +221,44 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
     );
   }
 
+  // ── Filters ──
   Widget _filters(BuildContext context, PaginatedEarnings history) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final bool hasActiveFilters =
-        _statusFilter != null || _searchController.text.isNotEmpty;
+    final bool hasActiveFilters = _statusFilter != null || _searchController.text.isNotEmpty;
 
-    return _panel(
+    final OutlineInputBorder inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.2), width: 0.2),
+    );
+
+    return _card(
       context,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          // ── Search bar ──────────────────────────────────────────
-          TextField(
+         TextField(
             controller: _searchController,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _applyQuery(),
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
               hintText: 'Search by role',
-              hintStyle: TextStyle(
-                fontSize: 13,
-                color: scheme.onSurface.withOpacity(0.38),
-              ),
-              filled: true,
-              fillColor: scheme.surface,
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-              prefixIcon: Icon(
-                Icons.search_rounded,
-                size: 20,
-                color: scheme.onSurface.withOpacity(0.38),
-              ),
+              hintStyle: TextStyle(fontSize: 13, color: scheme.onSurface.withOpacity(0.38)),
+              prefixIcon: Icon(Icons.search_rounded, size: 20, color: scheme.onSurface.withOpacity(0.38)),
               suffixIcon: IconButton(
                 tooltip: 'Search',
                 onPressed: _applyQuery,
-                icon: Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 18,
-                  color: scheme.primary.withOpacity(0.7),
-                ),
+                icon: Icon(Icons.arrow_forward_rounded, size: 18, color: scheme.primary.withOpacity(0.8)),
               ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: scheme.outline.withOpacity(0.25)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: scheme.outline.withOpacity(0.25)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: scheme.primary, width: 1.5),
-              ),
+              filled: true,
+              fillColor: scheme.surfaceContainerHighest.withOpacity(0.3),
+              contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              border: inputBorder,
+              enabledBorder: inputBorder,
+              focusedBorder: inputBorder.copyWith(borderSide: BorderSide(color: scheme.primary.withOpacity(0.2))),
             ),
           ),
           const SizedBox(height: 10),
-
-          // ── Status filter + Clear ────────────────────────────────
           Row(
             children: <Widget>[
               Expanded(
@@ -351,36 +266,18 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
                   initialValue: _statusFilter,
                   style: TextStyle(fontSize: 12, color: scheme.onSurface),
                   decoration: InputDecoration(
-                    filled: true,
-                    fillColor: scheme.surface,
-                    contentPadding: const EdgeInsets.symmetric(
-                        vertical: 0, horizontal: 10),
+                    filled: false,
+                    
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
                     isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: scheme.outline.withOpacity(0.25)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: scheme.outline.withOpacity(0.25)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: scheme.primary, width: 1.5),
-                    ),
+                    border: inputBorder,
+                    enabledBorder: inputBorder,
+                    focusedBorder: inputBorder.copyWith(borderSide: BorderSide(color: scheme.primary.withOpacity(0.65))),
                   ),
                   items: <DropdownMenuItem<EarningStatus?>>[
-                    const DropdownMenuItem<EarningStatus?>(
-                      value: null,
-                      child: Text('All statuses', style: TextStyle(fontSize: 12)),
-                    ),
+                    const DropdownMenuItem<EarningStatus?>(value: null, child: Text('All statuses', style: TextStyle(fontSize: 12))),
                     ...EarningStatus.values.map(
-                      (EarningStatus s) => DropdownMenuItem<EarningStatus?>(
-                        value: s,
-                        child: Text(s.label, style: const TextStyle(fontSize: 12)),
-                      ),
+                      (EarningStatus s) => DropdownMenuItem<EarningStatus?>(value: s, child: Text(s.label, style: const TextStyle(fontSize: 12))),
                     ),
                   ],
                   onChanged: (EarningStatus? value) {
@@ -390,17 +287,9 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
                 ),
               ),
               const SizedBox(width: 8),
-              _actionIconBtn(
-                context,
-                icon: Icons.close_rounded,
-                tooltip: 'Clear filters',
-                onTap: _clearFilters,
-                danger: true,
-              ),
+              _actionIconBtn(context, icon: Icons.close_rounded, tooltip: 'Clear filters', onTap: _clearFilters, danger: true),
             ],
           ),
-
-          // ── Active filter chips ──────────────────────────────────
           if (hasActiveFilters) ...<Widget>[
             const SizedBox(height: 10),
             Wrap(
@@ -408,96 +297,61 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
               runSpacing: 6,
               children: <Widget>[
                 if (_searchController.text.isNotEmpty)
-                  _filterChip(
-                    context,
-                    label: _searchController.text,
-                    icon: Icons.search_rounded,
-                    onRemove: () {
-                      setState(() => _searchController.clear());
-                      _applyQuery();
-                    },
-                  ),
+                  _filterChip(context, label: _searchController.text, icon: Icons.search_rounded, onRemove: () {
+                    setState(() => _searchController.clear());
+                    _applyQuery();
+                  }),
                 if (_statusFilter != null)
-                  _filterChip(
-                    context,
-                    label: _statusFilter!.label,
-                    icon: Icons.filter_alt_rounded,
-                    onRemove: () {
-                      setState(() => _statusFilter = null);
-                      _applyQuery();
-                    },
-                  ),
+                  _filterChip(context, label: _statusFilter!.label, icon: Icons.filter_alt_rounded, onRemove: () {
+                    setState(() => _statusFilter = null);
+                    _applyQuery();
+                  }),
               ],
             ),
           ],
-
-          // ── Record count ─────────────────────────────────────────
           const SizedBox(height: 10),
-          Text(
-            '${history.total} records',
-            style: AppThemes.poppins(
-              context,
-              fontSize: 11,
-              color: scheme.onSurface.withOpacity(0.45),
-            ),
-          ),
+          Text('${history.total} records',
+              style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.45))),
         ],
       ),
     );
   }
 
-  Widget _actionIconBtn(
-    BuildContext context, {
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-    bool danger = false,
-  }) {
+  Widget _actionIconBtn(BuildContext context,
+      {required IconData icon, required String tooltip, required VoidCallback onTap, bool danger = false}) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Tooltip(
       message: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         child: Container(
-          width: 34,
-          height: 34,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: danger
-                  ? scheme.error.withOpacity(0.3)
-                  : scheme.outline.withOpacity(0.25),
-            ),
-            color: danger
-                ? scheme.error.withOpacity(0.06)
-                : scheme.surfaceContainerHighest.withOpacity(0.4),
+          color: danger ? scheme.error.withOpacity(0.3) : scheme.outlineVariant.withOpacity(0.6),
+          width: 0.7,
+        ),
+            color: danger ? scheme.error.withOpacity(0.06) : scheme.surfaceContainerHighest.withOpacity(0.3),
           ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: danger ? scheme.error : scheme.onSurface.withOpacity(0.55),
-          ),
+          child: Icon(icon, size: 18, color: danger ? scheme.error : scheme.onSurface.withOpacity(0.55)),
         ),
       ),
     );
   }
 
-  Widget _filterChip(
-    BuildContext context, {
-    required String label,
-    required IconData icon,
-    required VoidCallback onRemove,
-  }) {
+  Widget _filterChip(BuildContext context, {required String label, required IconData icon, required VoidCallback onRemove}) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onRemove,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
-          color: scheme.primary.withOpacity(0.08),
+          color: scheme.primary.withOpacity(0.09),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: scheme.primary.withOpacity(0.22)),
+          border: Border.all(color: scheme.primary.withOpacity(0.22), width: 0.2),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -506,17 +360,10 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
             const SizedBox(width: 5),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 100),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppThemes.poppins(
-                  context,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.surface,
-                ),
-              ),
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w600, color: scheme.primary)),
             ),
             const SizedBox(width: 5),
             Icon(Icons.close_rounded, size: 10, color: scheme.primary),
@@ -526,55 +373,136 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
     );
   }
 
-  Widget _earningsTable(BuildContext context, PaginatedEarnings history) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+  // ── Earnings list (was DataTable) ──
+  Widget _earningsList(BuildContext context, PaginatedEarnings history) {
     if (history.items.isEmpty) {
-      return _emptyState(
-        context,
-        'No earnings found',
-        Icons.receipt_long_outlined,
-      );
+      return _emptyState(context, 'No earnings found', Icons.receipt_long_outlined);
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowHeight: 42,
-          dataRowMinHeight: 54,
-          dataRowMaxHeight: 64,
-          headingRowColor: WidgetStatePropertyAll(
-            scheme.primary.withOpacity(0.08),
+    return Column(
+      children: history.items.map((EarningRecord row) {
+        final Color statusColor = _statusColor(row.status);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _card(
+            context,
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: statusColor.withOpacity(0.10), borderRadius: BorderRadius.circular(11)),
+                  child: Icon(Icons.payments_rounded, size: 18, color: statusColor),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(row.role.isEmpty ? 'Earning' : row.role,
+                          style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 3),
+                      Text('${_formatDate(row.date)} · #${_shortId(row.orderId)}',
+                          style: AppThemes.poppins(context, fontSize: 10.5, color: _muted(context), fontWeight: FontWeight.w500)),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Text(_formatCurrency(row.amount), style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 5),
+                    _statusBadge(context, row.status.label, statusColor),
+                  ],
+                ),
+              ],
+            ),
           ),
-          columns: const <DataColumn>[
-            DataColumn(label: Text('Date')),
-            DataColumn(label: Text('Order')),
-            DataColumn(label: Text('Role')),
-            DataColumn(label: Text('Amount')),
-            DataColumn(label: Text('Status')),
-          ],
-          rows: history.items
-              .map((EarningRecord row) {
-                final Color statusColor = _statusColor(row.status);
-                return DataRow(
-                  cells: <DataCell>[
-                    DataCell(Text(_formatDate(row.date))),
-                    DataCell(Text(_shortId(row.orderId))),
-                    DataCell(Text(row.role.isEmpty ? '-' : row.role)),
-                    DataCell(Text(_formatCurrency(row.amount))),
-                    DataCell(
-                      _statusBadge(context, row.status.label, statusColor),
+        );
+      }).toList(),
+    );
+  }
+
+  // ── Payouts list (was DataTable) ──
+  Widget _payoutsList(BuildContext context, PaginatedPayouts payouts) {
+    if (payouts.items.isEmpty) {
+      return _emptyState(context, 'No payout requests yet', Icons.account_balance_outlined);
+    }
+    return Column(
+      children: payouts.items.map((PayoutRecord row) {
+        final Color statusColor = _statusColor(row.status);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _card(
+            context,
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(color: statusColor.withOpacity(0.10), borderRadius: BorderRadius.circular(11)),
+                      child: Icon(Icons.account_balance_wallet_rounded, size: 18, color: statusColor),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(_formatCurrency(row.amount), style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 3),
+                          Text(_formatDate(row.requestDate),
+                              style: AppThemes.poppins(context, fontSize: 10.5, color: _muted(context), fontWeight: FontWeight.w500)),
+                        ],
+                      ),
+                    ),
+                    _statusBadge(context, row.status.label, statusColor),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant.withOpacity(0.4)),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _payoutMeta(context, label: 'Method', value: row.payoutMethod.isEmpty ? '-' : row.payoutMethod),
+                    ),
+                    Expanded(
+                      child: _payoutMeta(context, label: 'Account', value: row.payoutAccount.isEmpty ? '-' : row.payoutAccount),
+                    ),
+                    Expanded(
+                      child: _payoutMeta(
+                        context,
+                        label: 'Reference',
+                        value: row.providerReference?.isNotEmpty == true ? row.providerReference! : '-',
+                      ),
                     ),
                   ],
-                );
-              })
-              .toList(growable: false),
-        ),
-      ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _payoutMeta(BuildContext context, {required String label, required String value}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(label.toUpperCase(),
+            style: AppThemes.poppins(context, fontSize: 8.5, fontWeight: FontWeight.w700, color: _muted(context))
+                .copyWith(letterSpacing: 0.6)),
+        const SizedBox(height: 3),
+        Text(value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppThemes.poppins(context, fontSize: 11.5, fontWeight: FontWeight.w600)),
+      ],
     );
   }
 
@@ -586,31 +514,19 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
     required bool hasMore,
     required ValueChanged<int> onPageChange,
   }) {
-    final int totalPages =
-        pageSize == 0 ? 1 : (total / pageSize).ceil().clamp(1, 1 << 30);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final int totalPages = pageSize == 0 ? 1 : (total / pageSize).ceil().clamp(1, 1 << 30);
     return Row(
       children: <Widget>[
-        Text(
-          'Page $page of $totalPages',
-          style: AppThemes.poppins(
-            context,
-            fontSize: 12,
-            color: _muted(context),
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Text('Page $page of $totalPages',
+            style: AppThemes.poppins(context, fontSize: 12, color: _muted(context), fontWeight: FontWeight.w600)),
         const Spacer(),
-        IconButton.filledTonal(
-          tooltip: 'Previous page',
-          onPressed: page <= 1 ? null : () => onPageChange(page - 1),
-          icon: const Icon(Icons.chevron_left_rounded),
-        ),
+        _actionIconBtn(context,
+            icon: Icons.chevron_left_rounded, tooltip: 'Previous page', onTap: page <= 1 ? () {} : () => onPageChange(page - 1)),
         const SizedBox(width: 8),
-        IconButton.filledTonal(
-          tooltip: 'Next page',
-          onPressed: hasMore ? () => onPageChange(page + 1) : null,
-          icon: const Icon(Icons.chevron_right_rounded),
-        ),
+        _actionIconBtn(context,
+            icon: Icons.chevron_right_rounded, tooltip: 'Next page', onTap: !hasMore ? () {} : () => onPageChange(page + 1)),
+        if (scheme.brightness == Brightness.dark) const SizedBox.shrink(),
       ],
     );
   }
@@ -631,36 +547,16 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
             mainAxisSpacing: 10,
             childAspectRatio: 2.1,
             children: <Widget>[
-              _summaryCard(
-                context,
-                label: 'Total Earnings',
-                value: _formatCurrency(s.totalEarnings),
-                icon: Icons.payments_rounded,
-              ),
-              _summaryCard(
-                context,
-                label: 'Available Balance',
-                value: _formatCurrency(s.availableBalance),
-                icon: Icons.account_balance_wallet_rounded,
-              ),
-              _summaryCard(
-                context,
-                label: 'Pending Payout',
-                value: _formatCurrency(s.pendingEarnings),
-                icon: Icons.hourglass_top_rounded,
-              ),
-              _summaryCard(
-                context,
-                label: 'Withdrawn Amount',
-                value: _formatCurrency(s.withdrawnAmount),
-                icon: Icons.outbox_rounded,
-              ),
+              _summaryCard(context, label: 'Total Earnings', value: _formatCurrency(s.totalEarnings), icon: Icons.payments_rounded),
+              _summaryCard(context, label: 'Available Balance', value: _formatCurrency(s.availableBalance), icon: Icons.account_balance_wallet_rounded),
+              _summaryCard(context, label: 'Pending Payout', value: _formatCurrency(s.pendingEarnings), icon: Icons.hourglass_top_rounded),
+              _summaryCard(context, label: 'Withdrawn Amount', value: _formatCurrency(s.withdrawnAmount), icon: Icons.outbox_rounded),
             ],
           ),
           const SizedBox(height: 14),
           _filters(context, dashboard.history),
           const SizedBox(height: 14),
-          _earningsTable(context, dashboard.history),
+          _earningsList(context, dashboard.history),
           const SizedBox(height: 10),
           _pagination(
             context,
@@ -678,7 +574,8 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
 
   Widget _balanceCard(BuildContext context, EarningsDashboard dashboard) {
     final EarningsSummary s = dashboard.summary;
-    return _panel(
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return _card(
       context,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -686,19 +583,16 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
           Row(
             children: <Widget>[
               Expanded(
-                child: Text(
-                  'Current Balance',
-                  style: AppThemes.poppins(
-                    context,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                child: Text('Current Balance', style: AppThemes.poppins(context, fontSize: 16, fontWeight: FontWeight.w700)),
               ),
               ElevatedButton.icon(
-                onPressed: s.availableBalance > 0
-                    ? () => _showPayoutSheet(dashboard)
-                    : null,
+                onPressed: s.availableBalance > 0 ? () => _showPayoutSheet(dashboard) : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
                 icon: const Icon(Icons.add_card_rounded, size: 18),
                 label: const Text('Request'),
               ),
@@ -709,21 +603,9 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
             spacing: 10,
             runSpacing: 10,
             children: <Widget>[
-              _balancePill(
-                context,
-                'Available',
-                _formatCurrency(s.availableBalance),
-              ),
-              _balancePill(
-                context,
-                'Pending',
-                _formatCurrency(s.pendingEarnings),
-              ),
-              _balancePill(
-                context,
-                'Withdrawn',
-                _formatCurrency(s.withdrawnAmount),
-              ),
+              _balancePill(context, 'Available', _formatCurrency(s.availableBalance)),
+              _balancePill(context, 'Pending', _formatCurrency(s.pendingEarnings)),
+              _balancePill(context, 'Withdrawn', _formatCurrency(s.withdrawnAmount)),
             ],
           ),
         ],
@@ -737,101 +619,23 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
       width: 150,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: scheme.surface,
+        color: scheme.surfaceContainerHighest.withOpacity(0.3),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary.withOpacity(0.12)),
+        border: Border.all(color: scheme.outlineVariant.withOpacity(0.4), width: 0.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            label,
-            style: AppThemes.poppins(
-              context,
-              fontSize: 10,
-              color: _muted(context),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+          Text(label, style: AppThemes.poppins(context, fontSize: 10, color: _muted(context), fontWeight: FontWeight.w500)),
           const SizedBox(height: 3),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppThemes.poppins(
-              context,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Text(value,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700)),
         ],
       ),
     );
   }
 
-  Widget _payoutsTable(BuildContext context, PaginatedPayouts payouts) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    if (payouts.items.isEmpty) {
-      return _emptyState(
-        context,
-        'No payout requests yet',
-        Icons.account_balance_outlined,
-      );
-    }
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowHeight: 42,
-          dataRowMinHeight: 54,
-          dataRowMaxHeight: 64,
-          headingRowColor: WidgetStatePropertyAll(
-            scheme.primary.withOpacity(0.08),
-          ),
-          columns: const <DataColumn>[
-            DataColumn(label: Text('Request Date')),
-            DataColumn(label: Text('Amount')),
-            DataColumn(label: Text('Method')),
-            DataColumn(label: Text('Account')),
-            DataColumn(label: Text('Status')),
-            DataColumn(label: Text('Reference')),
-          ],
-          rows: payouts.items
-              .map((PayoutRecord row) {
-                final Color statusColor = _statusColor(row.status);
-                return DataRow(
-                  cells: <DataCell>[
-                    DataCell(Text(_formatDate(row.requestDate))),
-                    DataCell(Text(_formatCurrency(row.amount))),
-                    DataCell(Text(row.payoutMethod.isEmpty ? '-' : row.payoutMethod)),
-                    DataCell(Text(row.payoutAccount.isEmpty ? '-' : row.payoutAccount)),
-                    DataCell(
-                      _statusBadge(context, row.status.label, statusColor),
-                    ),
-                    DataCell(
-                      Text(row.providerReference?.isNotEmpty == true
-                          ? row.providerReference!
-                          : '-'),
-                    ),
-                  ],
-                );
-              })
-              .toList(growable: false),
-        ),
-      ),
-    );
-  }
-
-  Widget _payoutsTab(
-    BuildContext context,
-    EarningsDashboard dashboard,
-    PaginatedPayouts payouts,
-  ) {
+  Widget _payoutsTab(BuildContext context, EarningsDashboard dashboard, PaginatedPayouts payouts) {
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -839,17 +643,10 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
         padding: const EdgeInsets.all(16),
         children: <Widget>[
           _balanceCard(context, dashboard),
-          const SizedBox(height: 14),
-          Text(
-            'Payout History',
-            style: AppThemes.poppins(
-              context,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          const SizedBox(height: 16),
+          Text('Payout History', style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          _payoutsTable(context, payouts),
+          _payoutsList(context, payouts),
           const SizedBox(height: 20),
         ],
       ),
@@ -858,20 +655,13 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
 
   Widget _emptyState(BuildContext context, String title, IconData icon) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return _panel(
+    return _card(
       context,
       child: Column(
         children: <Widget>[
-          Icon(icon, size: 34, color: scheme.primary),
+          Icon(icon, size: 32, color: scheme.primary.withOpacity(0.6)),
           const SizedBox(height: 8),
-          Text(
-            title,
-            style: AppThemes.poppins(
-              context,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Text(title, style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -885,33 +675,27 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24))),
       builder: (BuildContext sheetContext) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setSheetState) {
             bool submitting = false;
 
             Future<void> submit() async {
-              if (submitting) {
-                return;
-              }
+              if (submitting) return;
               final String rawAmount = amountController.text.trim();
-              final double? amount =
-                  rawAmount.isEmpty ? null : double.tryParse(rawAmount);
+              final double? amount = rawAmount.isEmpty ? null : double.tryParse(rawAmount);
 
               if (rawAmount.isNotEmpty && amount == null) {
                 setSheetState(() => errorText = 'Enter a valid amount.');
                 return;
               }
               if (amount != null && amount <= 0) {
-                setSheetState(
-                  () => errorText = 'Amount must be greater than 0.',
-                );
+                setSheetState(() => errorText = 'Amount must be greater than 0.');
                 return;
               }
               if (amount != null && amount > dashboard.summary.availableBalance) {
-                setSheetState(
-                  () => errorText = 'Amount exceeds available balance.',
-                );
+                setSheetState(() => errorText = 'Amount exceeds available balance.');
                 return;
               }
 
@@ -921,26 +705,16 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
               });
 
               final NavigatorState navigator = Navigator.of(sheetContext);
-              final ScaffoldMessengerState messenger =
-                  ScaffoldMessenger.of(context);
-              final EarningsRepository repository =
-                  ref.read(earningsRepositoryProvider);
+              final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+              final EarningsRepository repository = ref.read(earningsRepositoryProvider);
 
               try {
-                await repository.requestPayout(
-                  PayoutRequestPayload(amount: amount),
-                );
-                if (!mounted) {
-                  return;
-                }
+                await repository.requestPayout(PayoutRequestPayload(amount: amount));
+                if (!mounted) return;
                 navigator.pop();
                 await _refresh();
-                if (!mounted) {
-                  return;
-                }
-                messenger.showSnackBar(
-                  const SnackBar(content: Text('Payout request submitted.')),
-                );
+                if (!mounted) return;
+                messenger.showSnackBar(const SnackBar(content: Text('Payout request submitted.')));
               } catch (e) {
                 setSheetState(() {
                   submitting = false;
@@ -949,96 +723,72 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
               }
             }
 
+            final OutlineInputBorder sheetBorder = OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.6), width: 0.8),
+            );
+
             return Padding(
-              padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 16,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-              ),
+              padding: EdgeInsets.only(left: 20, right: 20, top: 16, bottom: MediaQuery.of(context).viewInsets.bottom + 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    'Request Payout',
-                    style: AppThemes.poppins(
-                      context,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: BorderRadius.circular(4)),
                     ),
                   ),
+                  Text('Request Payout', style: AppThemes.poppins(context, fontSize: 17, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   Text(
-                    'Leave the amount blank to withdraw your full available '
-                    'balance. Your saved payout account is used automatically.',
-                    style: AppThemes.poppins(
-                      context,
-                      fontSize: 11,
-                      color: scheme.onSurface.withOpacity(0.55),
-                      fontWeight: FontWeight.w500,
-                    ),
+                    'Leave the amount blank to withdraw your full available balance. Your saved payout account is used automatically.',
+                    style: AppThemes.poppins(context, fontSize: 11.5, color: scheme.onSurface.withOpacity(0.55), fontWeight: FontWeight.w500)
+                        .copyWith(height: 1.4),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   TextField(
                     controller: amountController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: <TextInputFormatter>[
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                    ],
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                     decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide:
-                            BorderSide(color: scheme.outline.withOpacity(0.25)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide:
-                            BorderSide(color: scheme.outline.withOpacity(0.25)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: scheme.primary, width: 1.5),
-                      ),
+                      border: sheetBorder,
+                      enabledBorder: sheetBorder,
+                      focusedBorder: sheetBorder.copyWith(borderSide: BorderSide(color: scheme.primary.withOpacity(0.65), width: 1.0)),
                       filled: true,
-                      fillColor: scheme.surface,
+                      fillColor: scheme.surfaceContainerHighest.withOpacity(0.3),
                       labelText: 'Withdrawal amount (optional)',
                       labelStyle: const TextStyle(fontSize: 12),
-                      prefixIcon: const Icon(Icons.payments_rounded),
-                      helperText:
-                          'Available: ${_formatCurrency(dashboard.summary.availableBalance)}',
+                      prefixIcon: Icon(Icons.payments_rounded, color: scheme.primary, size: 20),
+                      helperText: 'Available: ${_formatCurrency(dashboard.summary.availableBalance)}',
                     ),
                     style: const TextStyle(fontSize: 13),
                     onChanged: (_) => setSheetState(() => errorText = null),
                   ),
                   if (errorText != null) ...<Widget>[
                     const SizedBox(height: 10),
-                    Text(
-                      errorText!,
-                      style: AppThemes.poppins(
-                        context,
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.error,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    Text(errorText!,
+                        style: AppThemes.poppins(context, fontSize: 12, color: scheme.error, fontWeight: FontWeight.w700)),
                   ],
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       onPressed: submitting ? null : submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: scheme.primary,
+                        foregroundColor: scheme.onPrimary,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
                       icon: submitting
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onPrimary))
                           : const Icon(Icons.check_rounded),
-                      label: Text(
-                          submitting ? 'Submitting...' : 'Submit Request'),
+                      label: Text(submitting ? 'Submitting...' : 'Submit Request'),
                     ),
                   ),
                 ],
@@ -1052,65 +802,98 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
     amountController.dispose();
   }
 
+  // ── Header + pill tabs (replaces AppBar) ──
+  Widget _buildHeader(BuildContext context, ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text('Earnings & Payouts', style: AppThemes.poppins(context, fontSize: 20, fontWeight: FontWeight.w800)),
+          ),
+          _actionIconBtn(context, icon: Icons.refresh_rounded, tooltip: 'Refresh', onTap: _refresh),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTabBar(BuildContext context, ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Container(
+        decoration: BoxDecoration(color: scheme.onSurface.withOpacity(0.06), borderRadius: BorderRadius.circular(12)),
+        child: TabBar(
+          controller: _tabController,
+          indicator: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withOpacity(0.07), blurRadius: 6, offset: const Offset(0, 2))],
+          ),
+          indicatorSize: TabBarIndicatorSize.tab,
+          dividerColor: Colors.transparent,
+          labelColor: scheme.primary,
+          unselectedLabelColor: scheme.onSurface.withOpacity(0.5),
+          labelStyle: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700),
+          unselectedLabelStyle: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w500),
+          padding: const EdgeInsets.all(4),
+          tabs: const <Tab>[
+            Tab(text: 'Earnings'),
+            Tab(text: 'Payouts'),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
-    final AsyncValue<EarningsDashboard> dashboardAsync =
-        ref.watch(earningsDashboardProvider);
+    final AsyncValue<EarningsDashboard> dashboardAsync = ref.watch(earningsDashboardProvider);
     final AsyncValue<PaginatedPayouts> payoutsAsync = ref.watch(payoutsProvider);
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(
-        title: Text(
-          'Earnings & Payouts',
-          style: AppThemes.poppins(context, fontSize: 18, fontWeight: FontWeight.w700),
-        ),
-        actions: <Widget>[
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const <Widget>[
-            Tab(icon: Icon(Icons.insights_rounded), text: 'Earnings'),
-            Tab(icon: Icon(Icons.account_balance_wallet_rounded), text: 'Payouts'),
-          ],
-        ),
-      ),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: <Color>[bgTop, scheme.surface, scheme.surface],
-            stops: const <double>[0.0, 0.24, 1.0],
+            stops: const <double>[0.0, 0.18, 1.0],
           ),
         ),
-        child: dashboardAsync.when(
-          loading: _loadingView,
-          error: (Object error, StackTrace stackTrace) => _errorView(context, error),
-          data: (EarningsDashboard dashboard) {
-            return payoutsAsync.when(
-              loading: _loadingView,
-              error: (Object error, StackTrace stackTrace) =>
-                  _errorView(context, error),
-              data: (PaginatedPayouts payouts) {
-                return TabBarView(
-                  controller: _tabController,
-                  children: <Widget>[
-                    _earningsTab(context, dashboard),
-                    _payoutsTab(context, dashboard, payouts),
-                  ],
-                );
-              },
-            );
-          },
+        child: SafeArea(
+          child: Column(
+            children: <Widget>[
+              _buildHeader(context, scheme),
+              const SizedBox(height: 14),
+              _buildTabBar(context, scheme),
+              const SizedBox(height: 6),
+              Expanded(
+                child: dashboardAsync.when(
+                  loading: _loadingView,
+                  error: (Object error, StackTrace stackTrace) => _errorView(context, error),
+                  data: (EarningsDashboard dashboard) {
+                    return payoutsAsync.when(
+                      loading: _loadingView,
+                      error: (Object error, StackTrace stackTrace) => _errorView(context, error),
+                      data: (PaginatedPayouts payouts) {
+                        return TabBarView(
+                          controller: _tabController,
+                          children: <Widget>[
+                            _earningsTab(context, dashboard),
+                            _payoutsTab(context, dashboard, payouts),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

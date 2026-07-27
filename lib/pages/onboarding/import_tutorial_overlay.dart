@@ -1,61 +1,109 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shop_manager/pages/add_product_page.dart';
+import 'package:shop_manager/pages/onboarding/onboarding_tutorial_kit.dart';
 
-class ImportTutorialOverlay {
-  static const String _key = 'import_tutorial_seen';
-
-  /// Checks shared preferences and shows the import tutorial once if needed.
-  static Future<void> showIfNeeded(BuildContext context) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final bool seen = prefs.getBool(_key) ?? false;
-    if (seen) return;
-
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext ctx) {
-        return _ImportTutorialDialog(onFinish: () async {
-          await prefs.setBool(_key, true);
-          Navigator.of(ctx).pop();
-        });
-      },
-    );
-  }
-}
-
-class _ImportTutorialDialog extends StatefulWidget {
-  const _ImportTutorialDialog({required this.onFinish});
-  final VoidCallback onFinish;
+/// Onboarding wrapper that shows a swipeable tutorial the first time a user
+/// lands on the "add product" flow, then reveals the existing AddProductPage.
+class OnboardingAddProductPage extends StatefulWidget {
+  const OnboardingAddProductPage({super.key});
 
   @override
-  State<_ImportTutorialDialog> createState() => _ImportTutorialDialogState();
+  State<OnboardingAddProductPage> createState() => _OnboardingAddProductPageState();
 }
 
-class _ImportTutorialDialogState extends State<_ImportTutorialDialog> {
-  int _page = 0;
-  final List<Map<String, String>> _slides = <Map<String, String>>[
-    {'title': 'Browse suppliers', 'body': 'Find products from verified suppliers to add to your shop.'},
-    {'title': 'See supplier catalog', 'body': 'Tap a supplier to view and select products to import.'},
-    {'title': 'Import & price', 'body': 'Import a product and set your selling price (must be higher than supplier price).'},
-    {'title': 'Stock sync', 'body': 'Imported products track supplier stock automatically.'},
-  ];
+const List<TutorialSlideData> _addProductSlides = <TutorialSlideData>[
+  TutorialSlideData(
+    icon: Icons.drive_file_rename_outline_rounded,
+    eyebrow: 'Name it',
+    title: 'Give it a name',
+    body: 'Use a clear, searchable name so customers find your product quickly.',
+  ),
+  TutorialSlideData(
+    icon: Icons.sell_rounded,
+    eyebrow: 'Price it',
+    title: 'Set your price',
+    body: 'Set the ETB price customers will pay — make sure it covers cost + margin.',
+  ),
+  TutorialSlideData(
+    icon: Icons.inventory_2_rounded,
+    eyebrow: 'Stock it',
+    title: 'Track your stock',
+    body: 'Enter how many units you have available right now.',
+  ),
+  TutorialSlideData(
+    icon: Icons.photo_library_rounded,
+    eyebrow: 'Show it',
+    title: 'Media & variants',
+    body: 'Add at least one photo. Variants like size or color are optional.',
+  ),
+];
 
-  void _next() {
-    if (_page < _slides.length - 1) setState(() => _page++);
-    else widget.onFinish();
+class _OnboardingAddProductPageState extends State<OnboardingAddProductPage> {
+  bool _tutorialShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowTutorial());
   }
+
+  Future<void> _maybeShowTutorial() async {
+    if (_tutorialShown) return;
+    _tutorialShown = true;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _TutorialSheet(),
+    );
+  }
+
+  @override
+  @override
+Widget build(BuildContext context) {
+  return AddProductPage(
+    onProductSaved: () {
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+    },
+  );
+}
+}
+
+class _TutorialSheet extends StatelessWidget {
+  const _TutorialSheet();
 
   @override
   Widget build(BuildContext context) {
-    final slide = _slides[_page];
-    return AlertDialog(
-      title: Text(slide['title']!),
-      content: Text(slide['body']!),
-      actions: [
-        if (_page < _slides.length - 1)
-          TextButton(onPressed: widget.onFinish, child: const Text('Skip')),
-        TextButton(onPressed: _next, child: Text(_page < _slides.length - 1 ? 'Next' : 'Finish')),
-      ],
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final MediaQueryData mq = MediaQuery.of(context);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: const BorderRadius.only(topLeft: Radius.circular(28), topRight: Radius.circular(28)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            TutorialCarousel(
+              slides: _addProductSlides,
+              onFinish: () => Navigator.of(context).pop(),
+              finishLabel: 'Get started',
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
