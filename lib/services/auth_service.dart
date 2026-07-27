@@ -1,6 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
+import 'package:dio/dio.dart';
+import 'package:cookie_jar/cookie_jar.dart';
+import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:jwt_decoder/jwt_decoder.dart';
 import 'package:shop_manager/services/api_config.dart';
 
 class LoginRequest {
@@ -133,21 +140,140 @@ class AuthSessionStore {
 
   static AuthUser? get user => _current?.user;
 
+  // --- Persistence helpers ---
+  static const String _kToken = 'auth_token';
+  static const String _kUser = 'auth_user';
+  static const String _kCookie = 'auth_cookie';
+  static final FlutterSecureStorage _secure = const FlutterSecureStorage();
+
+  /// Save the in-memory session and persist it to secure storage.
+  /// This method intentionally returns void so existing callers don't need to await it.
   static void save(AuthSession session) {
     print("SESSION SAVED");
     _current = session;
+    _persistSession(session);
   }
 
+  static Future<void> _persistSession(AuthSession session) async {
+    try {
+      await _secure.write(key: _kToken, value: session.token);
+      await _secure.write(key: _kUser, value: jsonEncode(<String, dynamic>{
+        'id': session.user.id,
+        'email': session.user.email,
+        'name': session.user.name,
+        'shop_name': session.user.shopName,
+        'role': session.user.role,
+        'phone_number': session.user.phone,
+        'email_verified': session.user.isVerified,
+      }));
+
+      // write expiry (optional)
+      try {
+        final DateTime exp = JwtDecoder.getExpirationDate(session.token);
+        await _secure.write(key: '${_kToken}_expires', value: exp.toIso8601String());
+      } catch (_) {
+        // ignore
+      }
+    } catch (e) {
+      print('Failed to persist session: $e');
+    }
+  }
+
+  /// Update user in-memory and in persistent storage.
   static void updateUser(AuthUser user) {
     if (_current == null) return;
     print("SESSION USER UPDATED: phone=${user.phone}");
     _current = AuthSession(token: _current!.token, user: user);
+    _persistUser(user);
   }
 
+  static Future<void> _persistUser(AuthUser user) async {
+    try {
+      await _secure.write(key: _kUser, value: jsonEncode(<String, dynamic>{
+        'id': user.id,
+        'email': user.email,
+        'name': user.name,
+        'shop_name': user.shopName,
+        'role': user.role,
+        'phone_number': user.phone,
+        'email_verified': user.isVerified,
+      }));
+    } catch (e) {
+      print('Failed to persist user: $e');
+    }
+  }
+
+  /// Clears in-memory session and wipes persisted values.
   static void clear() {
     _current = null;
+    _clearPersisted();
+  }
+
+  static Future<void> _clearPersisted() async {
+    try {
+      await _secure.delete(key: _kToken);
+      await _secure.delete(key: _kUser);
+      await _secure.delete(key: '${_kToken}_expires');
+      await _secure.delete(key: _kCookie);
+    } catch (e) {
+      print('Failed to clear persisted session: $e');
+    }
+  }
+
+  /// Restores persisted session into memory. Call this during app startup.
+  static Future<void> restore() async {
+    try {
+      final String? token = await _secure.read(key: _kToken);
+      final String? userJson = await _secure.read(key: _kUser);
+      if (token != null && userJson != null) {
+        final Map<String, dynamic> userMap = jsonDecode(userJson) as Map<String, dynamic>;
+        final AuthUser user = AuthUser.fromJson(userMap);
+        _current = AuthSession(token: token, user: user);
+      }
+    } catch (e) {
+      print('Failed to restore session: $e');
+      await _clearPersisted();
+    }
+  }
+
+  /// Returns whether the currently-loaded access token is expired.
+  /// If no session exists, this returns true.
+  static bool get isExpired {
+    if (_current == null) return true;
+    try {
+      return JwtDecoder.isExpired(_current!.token);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Persist raw Set-Cookie header value (server may set refresh cookie here).
+  static Future<void> persistCookieHeader(String? header) async {
+    if (header == null) return;
+    try {
+      await _secure.write(key: _kCookie, value: header);
+    } catch (e) {
+      print('Failed to persist cookie header: $e');
+    }
+  }
+
+  /// Returns the stored cookie header (if any) to be sent on subsequent requests.
+  static Future<String?> getStoredCookie() async {
+    try {
+      final String? raw = await _secure.read(key: _kCookie);
+      if (raw == null || raw.isEmpty) return null;
+      // raw Set-Cookie header may contain attributes like Path, HttpOnly, etc.
+      // Return only the cookie name=value pair suitable for the Cookie header.
+      // If multiple cookies were concatenated, take the first pair.
+      final String first = raw.split(',').first;
+      final String pair = first.split(';').first.trim();
+      return pair;
+    } catch (_) {
+      return null;
+    }
   }
 }
+
 
 class AuthFailure implements Exception {
   const AuthFailure(this.message);
@@ -246,6 +372,16 @@ class BackendAuthService implements AuthService {
       print('   User: ${userBody['email'] ?? userBody['name']}');
       print('DEBUG raw login user body: $userBody');
 
+      // Persist any refresh cookie sent as Set-Cookie so it can be reused after app restart.
+      try {
+        final String? setCookie = response.headers['set-cookie'];
+        if (setCookie != null && setCookie.isNotEmpty) {
+          AuthSessionStore.persistCookieHeader(setCookie);
+        }
+      } catch (e) {
+        print('Could not persist set-cookie header: $e');
+      }
+
       AuthSessionStore.save(
         AuthSession(
           token: token,
@@ -276,70 +412,69 @@ class BackendAuthService implements AuthService {
     }
   }
 
-  /// Registers a new shop-owner account via POST /auth/register-shop-owner/.
-/// Registration does NOT log the user in — email verification is required
-/// before login, so this just returns the created user's basic info.
-/// Callers should show a "check your email" screen, not navigate into
-/// the authenticated app shell.
-Future<AuthUser> register(RegisterRequest request) async {
-  final http.Client activeClient = client ?? http.Client();
-  final Uri endpoint = _endpoint('/auth/register-shop-owner/');
+  /// Attempts to refresh the access token by POSTing to the backend refresh endpoint.
+  /// It relies on the refresh token being sent as an httpOnly cookie by the server during login.
+  /// The stored cookie header (if any) will be attached to the request.
+  Future<void> refreshToken() async {
+    final http.Client activeClient = client ?? http.Client();
+    final Uri endpoint = _endpoint('/auth/token/refresh/');
 
-  print('═══════════════════════════════════════════════════════');
-  print('🔵 FLUTTER REGISTER (shop-owner)');
-  print('═══════════════════════════════════════════════════════');
-  print('📍 Backend URL: $baseUrl');
-  print('📍 Full Endpoint: $endpoint');
-
-  try {
-    final http.Response response = await activeClient
-        .post(
-          endpoint,
-          headers: const <String, String>{
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode(request.toJson()),
-        )
-        .timeout(const Duration(seconds: 20));
-
-    print('✅ Response received from backend');
-    print('   Status: ${response.statusCode}');
-    print('   Body: ${response.body}');
-
-    final Map<String, dynamic> body = _decodeBody(response.body);
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      final errorMsg = _messageFromErrorBody(body);
-      print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
-      throw AuthFailure(errorMsg);
-    }
-
-    // Registration response is just the plain user object — no token.
-    final AuthUser createdUser = AuthUser.fromJson(body);
-    print('✅ Registration successful! Verification email sent.');
-    print('   User: ${createdUser.email}');
-
-    return createdUser;
-  } on AuthFailure catch (e) {
-    print('❌ Registration failed: ${e.message}');
-    rethrow;
-  } on FormatException catch (e) {
-    print('❌ JSON Format Error: ${e.message}');
-    throw const AuthFailure('Registration failed because the server returned invalid data.');
-  } catch (e, stackTrace) {
-    print('❌ Network/Connection Error during registration:');
-    print('   Error: $e');
-    print('   Type: ${e.runtimeType}');
-    print('   Stack: $stackTrace');
-    throw const AuthFailure('Could not reach the backend. Check the API URL and try again.');
-  } finally {
-    if (client == null) {
-      activeClient.close();
-    }
     print('═══════════════════════════════════════════════════════');
+    print('🔵 REFRESHING ACCESS TOKEN');
+    print('📍 Full Endpoint: $endpoint');
+    print('═══════════════════════════════════════════════════════');
+
+    try {
+      final String? cookie = await AuthSessionStore.getStoredCookie();
+      final Map<String, String> headers = <String, String>{'Accept': 'application/json'};
+      if (cookie != null && cookie.isNotEmpty) {
+        headers['Cookie'] = cookie;
+      }
+
+      final http.Response response = await activeClient
+          .post(
+            endpoint,
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 20));
+
+      final Map<String, dynamic> body = _decodeBody(response.body);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final errorMsg = _messageFromErrorBody(body);
+        print('❌ REFRESH ERROR: Status ${response.statusCode}: $errorMsg');
+        throw AuthFailure(errorMsg);
+      }
+
+      final String token =
+          body['access']?.toString() ?? body['token']?.toString() ?? body['access_token']?.toString() ?? '';
+
+      if (token.isEmpty) {
+        throw const AuthFailure('Refresh response did not include a new access token.');
+      }
+
+      final AuthUser? currentUser = AuthSessionStore.user;
+      if (currentUser == null) {
+        throw const AuthFailure('No current user to attach refreshed token to.');
+      }
+
+      AuthSessionStore.save(
+        AuthSession(token: token, user: currentUser),
+      );
+      print('🔁 Token refreshed and persisted');
+    } on AuthFailure {
+      rethrow;
+    } catch (e, stackTrace) {
+      print('❌ Refresh token error: $e');
+      print('   Stack: $stackTrace');
+      throw const AuthFailure('Could not refresh access token.');
+    } finally {
+      if (client == null) {
+        activeClient.close();
+      }
+      print('═══════════════════════════════════════════════════════');
+    }
   }
-}
 
   /// Fetches the full profile (phone_number, location, badge, score, etc.)
   /// via GET /auth/user/me/ and merges it into AuthSessionStore.
