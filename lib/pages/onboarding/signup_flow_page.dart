@@ -177,18 +177,18 @@ Future<void> _submit() async {
 
     final InputDecorationTheme inputTheme = InputDecorationTheme(
       filled: true,
-      fillColor: scheme.onPrimary.withOpacity(0.04),
+      fillColor: scheme.onPrimary.withValues(alpha: 0.04),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       labelStyle: AppThemes.poppins(context,
           fontSize: 12, fontWeight: FontWeight.w500,
-          color: scheme.onSurface.withOpacity(0.60)),
+          color: scheme.onSurface.withValues(alpha: 0.60)),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.onSurface.withOpacity(0.14)),
+        borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.onSurface.withOpacity(0.14)),
+        borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -278,7 +278,7 @@ Future<void> _submit() async {
                         decoration: BoxDecoration(
                           color: (done || active)
                               ? scheme.primary
-                              : scheme.onSurface.withOpacity(0.12),
+                              : scheme.onSurface.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(999),
                         ),
                       ),
@@ -290,7 +290,7 @@ Future<void> _submit() async {
                             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                             color: active
                                 ? scheme.primary
-                                : scheme.onSurface.withOpacity(0.45)),
+                                : scheme.onSurface.withValues(alpha: 0.45)),
                       ),
                     ],
                   ),
@@ -400,7 +400,7 @@ Future<void> _submit() async {
                       child: LinearProgressIndicator(
                         value: _passwordStrength / 4,
                         minHeight: 5,
-                        backgroundColor: scheme.onSurface.withOpacity(0.10),
+                        backgroundColor: scheme.onSurface.withValues(alpha: 0.10),
                         valueColor: AlwaysStoppedAnimation<Color>(_passwordStrengthColor),
                       ),
                     ),
@@ -454,7 +454,7 @@ Future<void> _submit() async {
                         fontSize: 11, fontWeight: FontWeight.w600,
                         color: _passwordsMatch
                             ? const Color(0xFF1B8F4D)
-                            : scheme.onSurface.withOpacity(0.5)),
+                            : scheme.onSurface.withValues(alpha: 0.5)),
                   ),
                 ],
               ),
@@ -497,9 +497,9 @@ Future<void> _submit() async {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFC62828).withOpacity(0.08),
+                color: const Color(0xFFC62828).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFC62828).withOpacity(0.3)),
+                border: Border.all(color: const Color(0xFFC62828).withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: <Widget>[
@@ -536,7 +536,7 @@ Future<void> _submit() async {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.09),
+            color: scheme.primary.withValues(alpha: 0.09),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(icon, size: 16, color: scheme.primary),
@@ -550,7 +550,7 @@ Future<void> _submit() async {
                 label,
                 style: AppThemes.poppins(context,
                     fontSize: 10, fontWeight: FontWeight.w600,
-                    color: scheme.onSurface.withOpacity(0.55)),
+                    color: scheme.onSurface.withValues(alpha: 0.55)),
               ),
               const SizedBox(height: 2),
               Text(
@@ -587,10 +587,10 @@ Future<void> _submit() async {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.onSurface.withOpacity(0.08)),
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),
@@ -604,7 +604,7 @@ Future<void> _submit() async {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: scheme.primary.withOpacity(0.10),
+                  color: scheme.primary.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: scheme.primary, size: 20),
@@ -621,7 +621,7 @@ Future<void> _submit() async {
                     Text(subtitle,
                         style: AppThemes.poppins(context,
                             fontSize: 11,
-                            color: scheme.onSurface.withOpacity(0.55),
+                            color: scheme.onSurface.withValues(alpha: 0.55),
                             fontWeight: FontWeight.w500)),
                   ],
                 ),
@@ -645,7 +645,7 @@ Future<void> _submit() async {
         color: scheme.surface,
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 12,
             offset: const Offset(0, -4),
           ),

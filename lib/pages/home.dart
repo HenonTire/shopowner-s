@@ -113,8 +113,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Color _mutedTextColor(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return theme.colorScheme.onSurface.withOpacity(
-      theme.brightness == Brightness.dark ? 0.78 : 0.68,
+    return theme.colorScheme.onSurface.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.78 : 0.68,
     );
   }
 
@@ -169,9 +169,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.07),
+        color: scheme.primary.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -210,9 +210,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         decoration: BoxDecoration(
-          color: scheme.primary.withOpacity(0.07),
+          color: scheme.primary.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: scheme.primary.withOpacity(0.14)),
+          border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,7 +265,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 return Container(
                   color: Theme.of(
                     context,
-                  ).colorScheme.primary.withOpacity(0.08),
+                  ).colorScheme.primary.withValues(alpha: 0.08),
                   child: Icon(
                     Icons.image_not_supported_outlined,
                     color: Theme.of(context).colorScheme.primary,
@@ -298,9 +298,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.06),
+            color: scheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.primary.withOpacity(0.14)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
           ),
           child: Row(
             children: [
@@ -340,9 +340,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: stockColor.withOpacity(0.12),
+                  color: stockColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: stockColor.withOpacity(0.35)),
+                  border: Border.all(color: stockColor.withValues(alpha: 0.35)),
                 ),
                 child: Text(
                   '${product.availableStock} stock',
@@ -374,9 +374,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.06),
+            color: scheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.primary.withOpacity(0.14)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
           ),
           child: Row(
             children: [
@@ -404,9 +404,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.06),
+            color: scheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.primary.withOpacity(0.14)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,9 +445,9 @@ class _HomePageState extends ConsumerState<HomePage> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: scheme.primary.withOpacity(0.06),
+              color: scheme.primary.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: scheme.primary.withOpacity(0.14)),
+              border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
             ),
             child: Text(
               'No products found.',
@@ -475,14 +475,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final Color mutedTextColor = _mutedTextColor(context);
     final Color weeklyCardColor = Color.alphaBlend(
-      scheme.primary.withOpacity(isDark ? 0.05 : 0.035),
+      scheme.primary.withValues(alpha: isDark ? 0.05 : 0.035),
       scheme.surface,
     );
-    final Color weeklyCardBorder = scheme.primary.withOpacity(
-      isDark ? 0.14 : 0.12,
+    final Color weeklyCardBorder = scheme.primary.withValues(
+      alpha: isDark ? 0.14 : 0.12,
     );
-    final Color weeklyCardShadow = scheme.primary.withOpacity(
-      isDark ? 0.06 : 0.045,
+    final Color weeklyCardShadow = scheme.primary.withValues(
+      alpha: isDark ? 0.06 : 0.045,
     );
 
     return FutureBuilder<WeeklyReport>(
@@ -641,11 +641,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                     decoration: BoxDecoration(
                       color: (isPositiveTrend ? Colors.green : Colors.red)
-                          .withOpacity(0.14),
+                          .withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: (isPositiveTrend ? Colors.green : Colors.red)
-                            .withOpacity(0.35),
+                            .withValues(alpha: 0.35),
                       ),
                     ),
                     child: Row(
@@ -756,18 +756,18 @@ class _HomePageState extends ConsumerState<HomePage> {
     final Color bgBottom = scheme.surface;
     final Color mutedTextColor = _mutedTextColor(context);
     final Color topCardStart = Color.alphaBlend(
-      scheme.primary.withOpacity(isDark ? 0.07 : 0.05),
+      scheme.primary.withValues(alpha: isDark ? 0.07 : 0.05),
       scheme.surface,
     );
     final Color topCardEnd = Color.alphaBlend(
-      scheme.primary.withOpacity(isDark ? 0.03 : 0.02),
+      scheme.primary.withValues(alpha: isDark ? 0.03 : 0.02),
       scheme.surface,
     );
-    final Color topCardBorder = scheme.primary.withOpacity(
-      isDark ? 0.16 : 0.12,
+    final Color topCardBorder = scheme.primary.withValues(
+      alpha: isDark ? 0.16 : 0.12,
     );
-    final Color topCardShadow = scheme.primary.withOpacity(
-      isDark ? 0.10 : 0.06,
+    final Color topCardShadow = scheme.primary.withValues(
+      alpha: isDark ? 0.10 : 0.06,
     );
     final AsyncValue<List<Product>> productsAsync = ref.watch(productsProvider);
     final List<Product> availableProducts = productsAsync.maybeWhen(
@@ -823,7 +823,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ),
                     ),
                     Material(
-                      color: scheme.primary.withOpacity(0.08),
+                      color: scheme.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
@@ -844,7 +844,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     const SizedBox(width: 8),
                     Container(
                       decoration: BoxDecoration(
-                        color: scheme.primary.withOpacity(0.08),
+                        color: scheme.primary.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: IconButton(
@@ -982,11 +982,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: (isPositiveTrend ? Colors.green : Colors.red)
-                                          .withOpacity(0.14),
+                                          .withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: (isPositiveTrend ? Colors.green : Colors.red)
-                                            .withOpacity(0.35),
+                                            .withValues(alpha: 0.35),
                                       ),
                                     ),
                                     child: Text(
@@ -1205,13 +1205,13 @@ class _InteractiveWeeklyChart extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 7),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? scheme.primary.withOpacity(0.15)
-                          : scheme.primary.withOpacity(0.05),
+                          ? scheme.primary.withValues(alpha: 0.15)
+                          : scheme.primary.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isSelected
-                            ? scheme.primary.withOpacity(0.30)
-                            : scheme.primary.withOpacity(0.12),
+                            ? scheme.primary.withValues(alpha: 0.30)
+                            : scheme.primary.withValues(alpha: 0.12),
                       ),
                     ),
                     child: Center(
@@ -1223,7 +1223,7 @@ class _InteractiveWeeklyChart extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: isSelected
                               ? scheme.primary
-                              : scheme.onSurface.withOpacity(0.72),
+                              : scheme.onSurface.withValues(alpha: 0.72),
                         ),
                       ),
                     ),
@@ -1259,7 +1259,7 @@ class _WeeklyChartPainter extends CustomPainter {
 
     final int pointCount = points.length;
     final Paint gridPaint = Paint()
-      ..color = colorScheme.onSurface.withOpacity(0.08)
+      ..color = colorScheme.onSurface.withValues(alpha: 0.08)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
 
@@ -1322,8 +1322,8 @@ class _WeeklyChartPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          colorScheme.primary.withOpacity(0.3),
-          colorScheme.primary.withOpacity(0.02),
+          colorScheme.primary.withValues(alpha: 0.3),
+          colorScheme.primary.withValues(alpha: 0.02),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
       ..style = PaintingStyle.fill;
@@ -1331,7 +1331,7 @@ class _WeeklyChartPainter extends CustomPainter {
 
     final Paint linePaint = Paint()
       ..shader = LinearGradient(
-        colors: [colorScheme.primary, colorScheme.primary.withOpacity(0.7)],
+        colors: [colorScheme.primary, colorScheme.primary.withValues(alpha: 0.7)],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
@@ -1342,7 +1342,7 @@ class _WeeklyChartPainter extends CustomPainter {
     final Offset selectedPoint = chartPoints[safeIndex];
 
     final Paint guidePaint = Paint()
-      ..color = colorScheme.primary.withOpacity(0.3)
+      ..color = colorScheme.primary.withValues(alpha: 0.3)
       ..strokeWidth = 1.2;
     const double dashHeight = 6;
     const double dashGap = 4;
@@ -1362,7 +1362,7 @@ class _WeeklyChartPainter extends CustomPainter {
         canvas.drawCircle(
           point,
           10,
-          Paint()..color = colorScheme.primary.withOpacity(0.2),
+          Paint()..color = colorScheme.primary.withValues(alpha: 0.2),
         );
       }
 
@@ -1372,7 +1372,7 @@ class _WeeklyChartPainter extends CustomPainter {
         Paint()
           ..color = isSelected
               ? colorScheme.primary
-              : colorScheme.primary.withOpacity(0.72),
+              : colorScheme.primary.withValues(alpha: 0.72),
       );
 
       canvas.drawCircle(

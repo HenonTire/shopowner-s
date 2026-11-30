@@ -128,13 +128,13 @@ class _MarketerChatPageState extends State<MarketerChatPage> {
     final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
     final Color composerFill = isDark
-        ? scheme.primary.withOpacity(0.08)
-        : scheme.onPrimary.withOpacity(0.03);
+        ? scheme.primary.withValues(alpha: 0.08)
+        : scheme.onPrimary.withValues(alpha: 0.03);
     final Color composerBorder = isDark
-        ? scheme.primary.withOpacity(0.24)
-        : scheme.onSurface.withOpacity(0.12);
-    final Color composerFocusedBorder = scheme.primary.withOpacity(
-      isDark ? 0.55 : 0.32,
+        ? scheme.primary.withValues(alpha: 0.24)
+        : scheme.onSurface.withValues(alpha: 0.12);
+    final Color composerFocusedBorder = scheme.primary.withValues(
+      alpha: isDark ? 0.55 : 0.32,
     );
 
     return Scaffold(
@@ -169,7 +169,7 @@ class _MarketerChatPageState extends State<MarketerChatPage> {
                             children: <Widget>[
                               CircleAvatar(
                                 radius: 18,
-                                backgroundColor: widget.avatarColor.withOpacity(0.2),
+                                backgroundColor: widget.avatarColor.withValues(alpha: 0.2),
                                 child: Text(
                                   _initials(widget.marketerName),
                                   style: AppThemes.poppins(
@@ -193,7 +193,7 @@ class _MarketerChatPageState extends State<MarketerChatPage> {
                                       widget.specialization,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.65)),
+                                      style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.65)),
                                     ),
                                   ],
                                 ),
@@ -224,7 +224,7 @@ class _MarketerChatPageState extends State<MarketerChatPage> {
                         decoration: BoxDecoration(
                           color: bubbleColor,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: scheme.onSurface.withOpacity(message.fromMarketer ? 0.12 : 0.05)),
+                          border: Border.all(color: scheme.onSurface.withValues(alpha: message.fromMarketer ? 0.12 : 0.05)),
                         ),
                         child: Column(
                           crossAxisAlignment: message.fromMarketer ? CrossAxisAlignment.start : CrossAxisAlignment.end,
@@ -236,7 +236,7 @@ class _MarketerChatPageState extends State<MarketerChatPage> {
                             const SizedBox(height: 4),
                             Text(
                               message.sentAt,
-                              style: AppThemes.poppins(context, fontSize: 9, color: textColor.withOpacity(0.72), fontWeight: FontWeight.w600),
+                              style: AppThemes.poppins(context, fontSize: 9, color: textColor.withValues(alpha: 0.72), fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -249,7 +249,7 @@ class _MarketerChatPageState extends State<MarketerChatPage> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                 decoration: BoxDecoration(
                   color: scheme.surface,
-                  border: Border(top: BorderSide(color: scheme.onSurface.withOpacity(0.09))),
+                  border: Border(top: BorderSide(color: scheme.onSurface.withValues(alpha: 0.09))),
                 ),
                 child: Row(
                   children: <Widget>[
@@ -278,20 +278,20 @@ class _MarketerChatPageState extends State<MarketerChatPage> {
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _sendMessage(),
                           decoration: InputDecoration(
-                            fillColor: scheme.onPrimary.withOpacity(0.03),
+                            fillColor: scheme.onPrimary.withValues(alpha: 0.03),
                             hintText: 'Type your message',
                             hintStyle: AppThemes.poppins(
                               context,
                               fontSize: 12,
-                              color: scheme.onSurface.withOpacity(
-                                isDark ? 0.62 : 0.52,
+                              color: scheme.onSurface.withValues(
+                                alpha: isDark ? 0.62 : 0.52,
                               ),
                             ),
                             prefixIcon: Icon(
                               Icons.chat_bubble_outline_rounded,
                               color: _isComposerFocused
                                   ? scheme.primary
-                                  : scheme.onSurface.withOpacity(0.6),
+                                  : scheme.onSurface.withValues(alpha: 0.6),
                             ),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,

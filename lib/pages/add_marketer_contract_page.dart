@@ -88,7 +88,7 @@ class _AddMarketerContractPageState extends State<AddMarketerContractPage> {
   }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final BorderRadius radius = BorderRadius.circular(14);
-    final BorderSide side = BorderSide(color: scheme.onSurface.withOpacity(0.10), width: 1);
+    final BorderSide side = BorderSide(color: scheme.onSurface.withValues(alpha: 0.10), width: 1);
     return InputDecoration(
       labelText: label,
       prefixIcon: prefixIcon,
@@ -98,14 +98,14 @@ class _AddMarketerContractPageState extends State<AddMarketerContractPage> {
       labelStyle: AppThemes.poppins(
         context,
         fontSize: 11,
-        color: scheme.onSurface.withOpacity(0.68),
+        color: scheme.onSurface.withValues(alpha: 0.68),
         fontWeight: FontWeight.w500,
       ),
       border: OutlineInputBorder(borderRadius: radius, borderSide: side),
       enabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: side),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(color: scheme.onSurface.withOpacity(0.20), width: 1.1),
+        borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.20), width: 1.1),
       ),
     );
   }
@@ -114,7 +114,7 @@ class _AddMarketerContractPageState extends State<AddMarketerContractPage> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return OutlinedButton.styleFrom(
       backgroundColor: scheme.surface,
-      side: BorderSide(color: scheme.onSurface.withOpacity(0.10), width: 1),
+      side: BorderSide(color: scheme.onSurface.withValues(alpha: 0.10), width: 1),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       minimumSize: const Size.fromHeight(48),
@@ -260,7 +260,7 @@ class _AddMarketerContractPageState extends State<AddMarketerContractPage> {
                   _nameController.text.trim().isEmpty
                       ? 'Define contract structure, timeline, and measurable targets before launch.'
                       : 'Set contract terms with clear goals, then begin collaboration in chat.',
-                  style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withOpacity(0.66), fontWeight: FontWeight.w500),
+                  style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.66), fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 12),
                 Container(
@@ -268,7 +268,7 @@ class _AddMarketerContractPageState extends State<AddMarketerContractPage> {
                   decoration: BoxDecoration(
                     color: scheme.surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: scheme.onSurface.withOpacity(0.10)),
+                    border: Border.all(color: scheme.onSurface.withValues(alpha: 0.10)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,7 +281,7 @@ class _AddMarketerContractPageState extends State<AddMarketerContractPage> {
                       ),
                       Text(
                         _selectedChannel,
-                        style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.62), fontWeight: FontWeight.w600),
+                        style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.62), fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -427,7 +427,7 @@ class _AddMarketerContractPageState extends State<AddMarketerContractPage> {
                   decoration: BoxDecoration(
                     color: scheme.surface,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: scheme.onSurface.withOpacity(0.09)),
+                    border: Border.all(color: scheme.onSurface.withValues(alpha: 0.09)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

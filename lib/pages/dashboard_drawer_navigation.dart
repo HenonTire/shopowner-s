@@ -117,9 +117,13 @@ Future<void> handleDashboardQuickActionTap(
         ),
       );
       return;
+    case DashboardQuickActionId.addSupplier:                         // ← MOVED OUT
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const SuppliersPage()),
+      );
+      return;
     case DashboardQuickActionId.createInvoice:
     case DashboardQuickActionId.addExpense:
-    case DashboardQuickActionId.addSupplier:
       _showQuickActionSnack(context, action);
       return;
   }

@@ -8,6 +8,11 @@ class Environment {
   Environment._(); // Private constructor to prevent instantiation
 
   // ===== CONFIGURATION SECTION =====
+  /// Use local mock data for the Earnings & Payouts page.
+  ///
+  /// Set this to false when you want the page to use the backend.
+  static const bool useMockEarnings = true;
+
   // IMPORTANT: Update devBackendUrl with your machine's IPv4 address
   // Find it on Windows with: ipconfig
   // Look for "IPv4 Address . . . . . . . . . . . : 192.168.x.x"

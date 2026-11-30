@@ -1,29 +1,17 @@
 import 'dart:convert';
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
-import 'package:dio/dio.dart';
-import 'package:cookie_jar/cookie_jar.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
+import 'package:http/http.dart' as http; // ← add this line
 import 'package:shop_manager/services/api_config.dart';
 
 class LoginRequest {
-  const LoginRequest({
-    required this.identifier,
-    required this.password,
-  });
+  const LoginRequest({required this.identifier, required this.password});
 
   final String identifier;
   final String password;
 
   Map<String, dynamic> toJson() {
-    return <String, dynamic>{
-      'email': identifier,
-      'password': password,
-    };
+    return <String, dynamic>{'email': identifier, 'password': password};
   }
 }
 
@@ -58,6 +46,7 @@ class RegisterRequest {
     return data;
   }
 }
+
 class AuthUser {
   const AuthUser({
     required this.id,
@@ -91,7 +80,8 @@ class AuthUser {
       shopName:
           json['shopName']?.toString() ?? json['shop_name']?.toString() ?? '',
       role: json['role']?.toString() ?? '',
-      phone: json['phone_number']?.toString() ?? json['phone']?.toString() ?? '',
+      phone:
+          json['phone_number']?.toString() ?? json['phone']?.toString() ?? '',
       isVerified: json['email_verified'] == true,
     );
   }
@@ -118,10 +108,7 @@ class AuthUser {
 }
 
 class AuthSession {
-  const AuthSession({
-    required this.token,
-    required this.user,
-  });
+  const AuthSession({required this.token, required this.user});
 
   final String token;
   final AuthUser user;
@@ -133,10 +120,7 @@ class AuthSessionStore {
   static AuthSession? _current;
 
   static AuthSession? get current => _current;
-  static String? get token {
-    print("TOKEN = ${_current?.token}");
-    return _current?.token;
-  }
+  static String? get token => _current?.token;
 
   static AuthUser? get user => _current?.user;
 
@@ -157,20 +141,26 @@ class AuthSessionStore {
   static Future<void> _persistSession(AuthSession session) async {
     try {
       await _secure.write(key: _kToken, value: session.token);
-      await _secure.write(key: _kUser, value: jsonEncode(<String, dynamic>{
-        'id': session.user.id,
-        'email': session.user.email,
-        'name': session.user.name,
-        'shop_name': session.user.shopName,
-        'role': session.user.role,
-        'phone_number': session.user.phone,
-        'email_verified': session.user.isVerified,
-      }));
+      await _secure.write(
+        key: _kUser,
+        value: jsonEncode(<String, dynamic>{
+          'id': session.user.id,
+          'email': session.user.email,
+          'name': session.user.name,
+          'shop_name': session.user.shopName,
+          'role': session.user.role,
+          'phone_number': session.user.phone,
+          'email_verified': session.user.isVerified,
+        }),
+      );
 
       // write expiry (optional)
       try {
         final DateTime exp = JwtDecoder.getExpirationDate(session.token);
-        await _secure.write(key: '${_kToken}_expires', value: exp.toIso8601String());
+        await _secure.write(
+          key: '${_kToken}_expires',
+          value: exp.toIso8601String(),
+        );
       } catch (_) {
         // ignore
       }
@@ -189,15 +179,18 @@ class AuthSessionStore {
 
   static Future<void> _persistUser(AuthUser user) async {
     try {
-      await _secure.write(key: _kUser, value: jsonEncode(<String, dynamic>{
-        'id': user.id,
-        'email': user.email,
-        'name': user.name,
-        'shop_name': user.shopName,
-        'role': user.role,
-        'phone_number': user.phone,
-        'email_verified': user.isVerified,
-      }));
+      await _secure.write(
+        key: _kUser,
+        value: jsonEncode(<String, dynamic>{
+          'id': user.id,
+          'email': user.email,
+          'name': user.name,
+          'shop_name': user.shopName,
+          'role': user.role,
+          'phone_number': user.phone,
+          'email_verified': user.isVerified,
+        }),
+      );
     } catch (e) {
       print('Failed to persist user: $e');
     }
@@ -226,7 +219,8 @@ class AuthSessionStore {
       final String? token = await _secure.read(key: _kToken);
       final String? userJson = await _secure.read(key: _kUser);
       if (token != null && userJson != null) {
-        final Map<String, dynamic> userMap = jsonDecode(userJson) as Map<String, dynamic>;
+        final Map<String, dynamic> userMap =
+            jsonDecode(userJson) as Map<String, dynamic>;
         final AuthUser user = AuthUser.fromJson(userMap);
         _current = AuthSession(token: token, user: user);
       }
@@ -274,7 +268,6 @@ class AuthSessionStore {
   }
 }
 
-
 class AuthFailure implements Exception {
   const AuthFailure(this.message);
 
@@ -305,13 +298,80 @@ class MockAuthService implements AuthService {
 }
 
 class BackendAuthService implements AuthService {
-  BackendAuthService({
-    String? baseUrl,
-    this.client,
-  }) : baseUrl = baseUrl ?? ApiConfig.baseUrl;
+  BackendAuthService({String? baseUrl, this.client})
+    : baseUrl = baseUrl ?? ApiConfig.baseUrl;
 
   final String baseUrl;
   final http.Client? client;
+
+  /// Registers a new shop-owner account via POST /auth/register-shop-owner/.
+  /// Registration does NOT log the user in — email verification is required
+  /// before login, so this just returns the created user's basic info.
+  /// Callers should show a "check your email" screen, not navigate into
+  /// the authenticated app shell.
+  Future<AuthUser> register(RegisterRequest request) async {
+    final http.Client activeClient = client ?? http.Client();
+    final Uri endpoint = _endpoint('/auth/register-shop-owner/');
+
+    print('═══════════════════════════════════════════════════════');
+    print('🔵 FLUTTER REGISTER (shop-owner)');
+    print('═══════════════════════════════════════════════════════');
+    print('📍 Backend URL: $baseUrl');
+    print('📍 Full Endpoint: $endpoint');
+
+    try {
+      final http.Response response = await activeClient
+          .post(
+            endpoint,
+            headers: const <String, String>{
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(request.toJson()),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      print('✅ Response received from backend');
+      print('   Status: ${response.statusCode}');
+      print('   Body: ${response.body}');
+
+      final Map<String, dynamic> body = _decodeBody(response.body);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final errorMsg = _messageFromErrorBody(body);
+        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
+        throw AuthFailure(errorMsg);
+      }
+
+      // Registration response is just the plain user object — no token.
+      final AuthUser createdUser = AuthUser.fromJson(body);
+      print('✅ Registration successful! Verification email sent.');
+      print('   User: ${createdUser.email}');
+
+      return createdUser;
+    } on AuthFailure catch (e) {
+      print('❌ Registration failed: ${e.message}');
+      rethrow;
+    } on FormatException catch (e) {
+      print('❌ JSON Format Error: ${e.message}');
+      throw const AuthFailure(
+        'Registration failed because the server returned invalid data.',
+      );
+    } catch (e, stackTrace) {
+      print('❌ Network/Connection Error during registration:');
+      print('   Error: $e');
+      print('   Type: ${e.runtimeType}');
+      print('   Stack: $stackTrace');
+      throw const AuthFailure(
+        'Could not reach the backend. Check the API URL and try again.',
+      );
+    } finally {
+      if (client == null) {
+        activeClient.close();
+      }
+      print('═══════════════════════════════════════════════════════');
+    }
+  }
 
   @override
   Future<void> login(LoginRequest request) async {
@@ -357,7 +417,10 @@ class BackendAuthService implements AuthService {
       }
 
       final String token =
-          body['access']?.toString() ?? body['token']?.toString() ?? body['access_token']?.toString() ?? '';
+          body['access']?.toString() ??
+          body['token']?.toString() ??
+          body['access_token']?.toString() ??
+          '';
       final Object? userBody = body['user'];
 
       if (token.isEmpty || userBody is! Map<String, dynamic>) {
@@ -383,10 +446,7 @@ class BackendAuthService implements AuthService {
       }
 
       AuthSessionStore.save(
-        AuthSession(
-          token: token,
-          user: AuthUser.fromJson(userBody),
-        ),
+        AuthSession(token: token, user: AuthUser.fromJson(userBody)),
       );
     } on AuthFailure catch (e) {
       print('❌ Authentication failed: ${e.message}');
@@ -417,7 +477,7 @@ class BackendAuthService implements AuthService {
   /// The stored cookie header (if any) will be attached to the request.
   Future<void> refreshToken() async {
     final http.Client activeClient = client ?? http.Client();
-    final Uri endpoint = _endpoint('/auth/token/refresh/');
+    final Uri endpoint = _endpoint('/auth/refresh/');
 
     print('═══════════════════════════════════════════════════════');
     print('🔵 REFRESHING ACCESS TOKEN');
@@ -426,16 +486,15 @@ class BackendAuthService implements AuthService {
 
     try {
       final String? cookie = await AuthSessionStore.getStoredCookie();
-      final Map<String, String> headers = <String, String>{'Accept': 'application/json'};
+      final Map<String, String> headers = <String, String>{
+        'Accept': 'application/json',
+      };
       if (cookie != null && cookie.isNotEmpty) {
         headers['Cookie'] = cookie;
       }
 
       final http.Response response = await activeClient
-          .post(
-            endpoint,
-            headers: headers,
-          )
+          .post(endpoint, headers: headers)
           .timeout(const Duration(seconds: 20));
 
       final Map<String, dynamic> body = _decodeBody(response.body);
@@ -447,20 +506,25 @@ class BackendAuthService implements AuthService {
       }
 
       final String token =
-          body['access']?.toString() ?? body['token']?.toString() ?? body['access_token']?.toString() ?? '';
+          body['access']?.toString() ??
+          body['token']?.toString() ??
+          body['access_token']?.toString() ??
+          '';
 
       if (token.isEmpty) {
-        throw const AuthFailure('Refresh response did not include a new access token.');
+        throw const AuthFailure(
+          'Refresh response did not include a new access token.',
+        );
       }
 
       final AuthUser? currentUser = AuthSessionStore.user;
       if (currentUser == null) {
-        throw const AuthFailure('No current user to attach refreshed token to.');
+        throw const AuthFailure(
+          'No current user to attach refreshed token to.',
+        );
       }
 
-      AuthSessionStore.save(
-        AuthSession(token: token, user: currentUser),
-      );
+      AuthSessionStore.save(AuthSession(token: token, user: currentUser));
       print('🔁 Token refreshed and persisted');
     } on AuthFailure {
       rethrow;
@@ -604,6 +668,7 @@ class BackendAuthService implements AuthService {
       print('═══════════════════════════════════════════════════════');
     }
   }
+
   /// Changes the current user's password via POST /auth/change-password/.
   Future<void> changePassword({
     required String currentPassword,
@@ -716,6 +781,7 @@ class BackendAuthService implements AuthService {
       print('═══════════════════════════════════════════════════════');
     }
   }
+
   /// Requests a new verification email via POST /auth/resend-verification/.
   Future<void> resendVerificationEmail(String email) async {
     final http.Client activeClient = client ?? http.Client();
@@ -840,7 +906,10 @@ class BackendAuthService implements AuthService {
   }
 
   String _messageFromErrorBody(Map<String, dynamic> body) {
-    final String? direct = body['message']?.toString() ?? body['error']?.toString() ?? body['detail']?.toString();
+    final String? direct =
+        body['message']?.toString() ??
+        body['error']?.toString() ??
+        body['detail']?.toString();
     if (direct != null) return direct;
 
     // DRF validation errors look like {"field_name": ["error message"]}

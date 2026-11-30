@@ -365,6 +365,7 @@ Future<Map<String, dynamic>> importSupplierProduct(
           .toList();
 
       print('✅ Parsed ${products.length} products');
+      print(response.body);
       return products;
     } catch (e, st) {
       print('❌ FETCH PRODUCTS ERROR: $e\n$st');

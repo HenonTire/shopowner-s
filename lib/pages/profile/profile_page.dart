@@ -217,8 +217,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   Color _mutedTextColor(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return theme.colorScheme.onSurface.withOpacity(
-      theme.brightness == Brightness.dark ? 0.78 : 0.64,
+    return theme.colorScheme.onSurface.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.78 : 0.64,
     );
   }
 
@@ -233,19 +233,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         color: _mutedTextColor(context),
       ),
       filled: true,
-      fillColor: scheme.onPrimary.withOpacity(0.03),
+      fillColor: scheme.onPrimary.withValues(alpha: 0.03),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.onSurface.withOpacity(0.14), width: 0.7),
+        borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.onSurface.withOpacity(0.14), width: 0.7),
+        borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.primary.withOpacity(0.40), width: 1),
+        borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.40), width: 1),
       ),
     );
   }
@@ -677,24 +677,24 @@ class _Header extends StatelessWidget {
             children: <Widget>[
               Text(title, style: AppThemes.poppins(context, fontSize: 22, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              Text(subtitle, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w500, color: scheme.onSurface.withOpacity(0.66))),
+              Text(subtitle, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.66))),
             ],
           ),
         ),
         Container(
           decoration: BoxDecoration(
-            color: scheme.onPrimary.withOpacity(0.03),
+            color: scheme.onPrimary.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: scheme.onSurface.withOpacity(0.12), width: 0.6),
+            border: Border.all(color: scheme.onSurface.withValues(alpha: 0.12), width: 0.6),
           ),
           child: IconButton(tooltip: 'Open marketers', onPressed: onMarketersPressed, icon: Icon(Icons.campaign_rounded, color: scheme.primary)),
         ),
         const SizedBox(width: 8),
         Container(
           decoration: BoxDecoration(
-            color: scheme.onPrimary.withOpacity(0.03),
+            color: scheme.onPrimary.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: scheme.onSurface.withOpacity(0.12), width: 0.6),
+            border: Border.all(color: scheme.onSurface.withValues(alpha: 0.12), width: 0.6),
           ),
           child: IconButton(tooltip: 'Open menu', onPressed: onMenuPressed, icon: Icon(Icons.tune_rounded, color: scheme.primary)),
         ),
@@ -733,8 +733,8 @@ class _ProfileHero extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.onSurface.withOpacity(0.08)),
-        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 16, offset: const Offset(0, 8))],
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
+        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 16, offset: const Offset(0, 8))],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -742,7 +742,7 @@ class _ProfileHero extends StatelessWidget {
           Container(
             width: double.infinity,
             height: 64,
-            decoration: BoxDecoration(color: scheme.primary.withOpacity(0.08)),
+            decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.08)),
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
@@ -758,7 +758,7 @@ class _ProfileHero extends StatelessWidget {
                     alignment: Alignment.topRight,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(color: const Color(0xFF1B8F4D).withOpacity(0.14), borderRadius: BorderRadius.circular(999)),
+                      decoration: BoxDecoration(color: const Color(0xFF1B8F4D).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
                       child: Text(statusLabel, style: AppThemes.poppins(context, fontSize: 9, fontWeight: FontWeight.w700, color: const Color(0xFF1B8F4D))),
                     ),
                   ),
@@ -775,7 +775,7 @@ class _ProfileHero extends StatelessWidget {
                   decoration: BoxDecoration(color: scheme.surface, shape: BoxShape.circle),
                   child: CircleAvatar(
                     radius: 32,
-                    backgroundColor: scheme.primary.withOpacity(0.10),
+                    backgroundColor: scheme.primary.withValues(alpha: 0.10),
                     child: ClipOval(
                       child: hasLogo
                           ? Image.network(
@@ -798,9 +798,9 @@ class _ProfileHero extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(name, style: AppThemes.poppins(context, fontSize: 17, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                Text(email, style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withOpacity(0.62), fontWeight: FontWeight.w500)),
+                Text(email, style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.62), fontWeight: FontWeight.w500)),
                 const SizedBox(height: 2),
-                Text('$phone  •  $username', style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.50), fontWeight: FontWeight.w500)),
+                Text('$phone  •  $username', style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.50), fontWeight: FontWeight.w500)),
                 const SizedBox(height: 16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -851,8 +851,8 @@ class _SectionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.onSurface.withOpacity(0.08)),
-        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withOpacity(0.045), blurRadius: 14, offset: const Offset(0, 7))],
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
+        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.045), blurRadius: 14, offset: const Offset(0, 7))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -861,7 +861,7 @@ class _SectionCard extends StatelessWidget {
             children: <Widget>[
               Container(
                 height: 34, width: 34,
-                decoration: BoxDecoration(color: scheme.primary.withOpacity(0.08), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
                 child: Icon(icon, color: scheme.primary, size: 19),
               ),
               const SizedBox(width: 10),
@@ -918,13 +918,13 @@ class _InfoRowState extends State<_InfoRow> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(widget.icon, size: 18, color: scheme.onSurface.withOpacity(0.58)),
+          Icon(widget.icon, size: 18, color: scheme.onSurface.withValues(alpha: 0.58)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(widget.label, style: AppThemes.poppins(context, fontSize: 10, fontWeight: FontWeight.normal, color: scheme.onSurface.withOpacity(0.58))),
+                Text(widget.label, style: AppThemes.poppins(context, fontSize: 10, fontWeight: FontWeight.normal, color: scheme.onSurface.withValues(alpha: 0.58))),
                 const SizedBox(height: 2),
                 LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints constraints) {
@@ -971,14 +971,14 @@ class _SwitchRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 19, color: scheme.onSurface.withOpacity(0.58)),
+          Icon(icon, size: 19, color: scheme.onSurface.withValues(alpha: 0.58)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(title, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600)),
-                Text(subtitle, style: AppThemes.poppins(context, fontSize: 9, fontWeight: FontWeight.w500, color: scheme.onSurface.withOpacity(0.56))),
+                Text(subtitle, style: AppThemes.poppins(context, fontSize: 9, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.56))),
               ],
             ),
           ),
@@ -1003,9 +1003,9 @@ class _AddressTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.05),
+        color: scheme.primary.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.primary.withOpacity(0.12)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.12)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1021,7 +1021,7 @@ class _AddressTile extends StatelessWidget {
                   _StatusBadge(label: badge),
                 ]),
                 const SizedBox(height: 4),
-                Text(address, style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w500, color: scheme.onSurface.withOpacity(0.64))),
+                Text(address, style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.64))),
                 const SizedBox(height: 8),
                 Row(children: <Widget>[
                   _InlineAction(label: 'Edit', onTap: onEdit),
@@ -1048,16 +1048,16 @@ class _EmptyAddressRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: scheme.onSurface.withOpacity(0.03),
+        color: scheme.onSurface.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.onSurface.withOpacity(0.10)),
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.10)),
       ),
       child: Row(
         children: <Widget>[
-          Icon(Icons.add_location_alt_outlined, color: scheme.onSurface.withOpacity(0.45), size: 20),
+          Icon(Icons.add_location_alt_outlined, color: scheme.onSurface.withValues(alpha: 0.45), size: 20),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(label, style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w500, color: scheme.onSurface.withOpacity(0.55))),
+            child: Text(label, style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.55))),
           ),
           _InlineAction(label: 'Add', onTap: onAdd),
         ],
@@ -1079,7 +1079,7 @@ class _PaymentTile extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Row(
       children: <Widget>[
-        Container(height: 42, width: 42, decoration: BoxDecoration(color: scheme.primary.withOpacity(0.08), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: scheme.primary, size: 21)),
+        Container(height: 42, width: 42, decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: scheme.primary, size: 21)),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -1089,7 +1089,7 @@ class _PaymentTile extends StatelessWidget {
                 Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700))),
                 if (isDefault) const _StatusBadge(label: 'Default'),
               ]),
-              Text(subtitle, style: AppThemes.poppins(context, fontSize: 10, fontWeight: FontWeight.w500, color: scheme.onSurface.withOpacity(0.58))),
+              Text(subtitle, style: AppThemes.poppins(context, fontSize: 10, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.58))),
             ],
           ),
         ),
@@ -1119,10 +1119,10 @@ class _ActionRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(
             children: <Widget>[
-              Icon(icon, size: 19, color: color.withOpacity(isDestructive ? 1 : 0.62)),
+              Icon(icon, size: 19, color: color.withValues(alpha: isDestructive ? 1 : 0.62)),
               const SizedBox(width: 10),
               Expanded(child: Text(title, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: color))),
-              Icon(Icons.chevron_right_rounded, color: scheme.onSurface.withOpacity(0.42)),
+              Icon(Icons.chevron_right_rounded, color: scheme.onSurface.withValues(alpha: 0.42)),
             ],
           ),
         ),
@@ -1160,7 +1160,7 @@ class _VerificationBadge extends StatelessWidget {
     final Color color = isVerified ? const Color(0xFF1B8F4D) : const Color(0xFFB8860B);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: color.withOpacity(0.14), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -1184,7 +1184,7 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(color: const Color(0xFF1B8F4D).withOpacity(0.14), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: const Color(0xFF1B8F4D).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
       child: Text(label, style: AppThemes.poppins(context, fontSize: 9, fontWeight: FontWeight.w700, color: const Color(0xFF1B8F4D))),
     );
   }

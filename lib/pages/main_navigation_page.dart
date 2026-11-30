@@ -189,10 +189,10 @@ class _AdvancedBottomNavBar extends StatelessWidget {
         decoration: BoxDecoration(
           color: scheme.surface,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: scheme.primary.withOpacity(0.15)),
+          border: Border.all(color: scheme.primary.withValues(alpha: 0.15)),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: scheme.primary.withOpacity(0.12),
+              color: scheme.primary.withValues(alpha: 0.12),
               blurRadius: 16,
               offset: const Offset(0, 8),
             ),
@@ -222,7 +222,7 @@ class _AdvancedBottomNavBar extends StatelessWidget {
                           ? null
                           : BoxDecoration(
                               color: isSelected
-                                  ? scheme.primary.withOpacity(0.12)
+                                  ? scheme.primary.withValues(alpha: 0.12)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -239,7 +239,7 @@ class _AdvancedBottomNavBar extends StatelessWidget {
                                   size: 22,
                                   color: isSelected
                                       ? scheme.primary
-                                      : scheme.onSurface.withOpacity(0.62),
+                                      : scheme.onSurface.withValues(alpha: 0.62),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -254,7 +254,7 @@ class _AdvancedBottomNavBar extends StatelessWidget {
                                         : FontWeight.w500,
                                     color: isSelected
                                         ? scheme.primary
-                                        : scheme.onSurface.withOpacity(0.62),
+                                        : scheme.onSurface.withValues(alpha: 0.62),
                                   ),
                                 ),
                               ],
@@ -297,12 +297,12 @@ class _PrimaryNavAction extends StatelessWidget {
               shape: BoxShape.circle,
               color: scheme.primary,
               border: Border.all(
-                color: scheme.primary.withOpacity(isSelected ? 0.85 : 0.5),
+                color: scheme.primary.withValues(alpha: isSelected ? 0.85 : 0.5),
                 width: isSelected ? 1.8 : 1.2,
               ),
               boxShadow: <BoxShadow>[
                 BoxShadow(
-                  color: scheme.primary.withOpacity(isSelected ? 0.3 : 0.16),
+                  color: scheme.primary.withValues(alpha: isSelected ? 0.3 : 0.16),
                   blurRadius: isSelected ? 16 : 10,
                   offset: const Offset(0, 8),
                 ),

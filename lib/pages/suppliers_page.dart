@@ -147,6 +147,108 @@ class SuppliersPage extends ConsumerWidget {
     );
   }
 }
+class SupplierProductDetailPage extends StatelessWidget {
+  const SupplierProductDetailPage({
+    super.key,
+    required this.product,
+    required this.importing,
+    required this.onImport,
+  });
+
+  final Product product;
+  final bool importing;
+  final VoidCallback onImport;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgBottom = scheme.surface;
+    final Color mutedTextColor = _mutedTextColor(context);
+
+    return Scaffold(
+      backgroundColor: bgBottom,
+      appBar: AppBar(
+        backgroundColor: bgTop,
+        surfaceTintColor: Colors.transparent,
+        title: Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[bgTop, bgBottom, bgBottom],
+            stops: const <double>[0.0, 0.22, 1.0],
+          ),
+        ),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+          children: <Widget>[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: product.imageUrl.isNotEmpty
+                    ? Image.network(
+                        product.imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          color: scheme.primary.withValues(alpha: 0.08),
+                          child: Icon(Icons.image_not_supported_outlined,
+                              color: scheme.primary, size: 36),
+                        ),
+                      )
+                    : Container(
+                        color: scheme.primary.withValues(alpha: 0.08),
+                        child: Icon(Icons.inventory_2_rounded,
+                            color: scheme.primary, size: 36),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            _InfoPanel(
+              title: 'Product Info',
+              children: <Widget>[
+                _DetailRow(title: 'Price', value: 'ETB ${product.price.toStringAsFixed(2)}'),
+                if (product.sku != null) _DetailRow(title: 'SKU', value: product.sku!),
+                if (product.category != null) _DetailRow(title: 'Category', value: product.category!),
+                _DetailRow(title: 'Availability', value: product.availableStock > 0 ? 'In stock' : 'Out of stock'),
+              ],
+            ),
+            if (product.description.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 14),
+              _InfoPanel(
+                title: 'Description',
+                children: <Widget>[
+                  Text(
+                    product.description,
+                    style: AppThemes.poppins(context, fontSize: 12,
+                        color: mutedTextColor, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: importing ? null : onImport,
+                child: importing
+                    ? const SizedBox(
+                        width: 16, height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Import to My Shop'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _SupplierOverviewCard extends StatelessWidget {
   const _SupplierOverviewCard({required this.data});
@@ -159,18 +261,18 @@ class _SupplierOverviewCard extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final Color mutedTextColor = _mutedTextColor(context);
     final Color topCardStart = Color.alphaBlend(
-      scheme.primary.withOpacity(isDark ? 0.18 : 0.12),
+      scheme.primary.withValues(alpha: isDark ? 0.18 : 0.12),
       scheme.surface,
     );
     final Color topCardEnd = Color.alphaBlend(
-      scheme.secondary.withOpacity(isDark ? 0.10 : 0.08),
+      scheme.secondary.withValues(alpha: isDark ? 0.10 : 0.08),
       scheme.surface,
     );
-    final Color topCardBorder = scheme.primary.withOpacity(
-      isDark ? 0.24 : 0.18,
+    final Color topCardBorder = scheme.primary.withValues(
+      alpha: isDark ? 0.24 : 0.18,
     );
-    final Color topCardShadow = scheme.primary.withOpacity(
-      isDark ? 0.08 : 0.06,
+    final Color topCardShadow = scheme.primary.withValues(
+      alpha: isDark ? 0.08 : 0.06,
     );
     
 
@@ -357,9 +459,9 @@ class _MetricChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.07),
+        color: scheme.primary.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -446,9 +548,9 @@ class _TrendBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Text(
         label.isEmpty ? 'Live' : label,
@@ -485,9 +587,9 @@ class _TrustedSupplierTile extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.06),
+            color: scheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.primary.withOpacity(0.14)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
           ),
           child: Row(
             children: [
@@ -600,9 +702,9 @@ class _MarketSupplierTile extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.06),
+            color: scheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.primary.withOpacity(0.14)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
           ),
           child: Row(
             children: [
@@ -1003,9 +1105,9 @@ class _DetailHeaderCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.06),
+        color: scheme.primary.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
       ),
       child: Row(
         children: [
@@ -1013,7 +1115,7 @@ class _DetailHeaderCard extends StatelessWidget {
             height: 54,
             width: 54,
             decoration: BoxDecoration(
-              color: avatarColor.withOpacity(0.16),
+              color: avatarColor.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(icon, color: avatarColor, size: 26),
@@ -1069,9 +1171,9 @@ class _InfoPanel extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.06),
+        color: scheme.primary.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1106,7 +1208,7 @@ class _SupplierProductsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    // final ColorScheme scheme = Theme.of(context).colorScheme;
     final Color mutedTextColor = _mutedTextColor(context);
 
     return FutureBuilder<List<Product>>(
@@ -1154,59 +1256,140 @@ class _SupplierProductsPanel extends StatelessWidget {
           );
         }
 
-        return _InfoPanel(
+        return  _InfoPanel(
           title: 'Products (${products.length})',
-          children: products.map((Product product) {
-            final bool importing = importingProductIds.contains(product.id);
-            return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: scheme.primary.withOpacity(0.04),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: scheme.primary.withOpacity(0.12)),
+          children: [
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: products.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.76,
               ),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          product.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'ETB ${product.price.toStringAsFixed(2)}',
-                          style: AppThemes.poppins(context, fontSize: 11,
-                              color: mutedTextColor, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: importing ? null : () => onImport(product),
-                    child: importing
-                        ? const SizedBox(
-                            width: 14, height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Import'),
-                  ),
-                ],
-              ),
-            );
-          }).toList(growable: false),
+              itemBuilder: (BuildContext context, int index) {
+                final Product product = products[index];
+                return _ProductGridCard(
+                  product: product,
+                  importing: importingProductIds.contains(product.id),
+                  onImport: () => onImport(product),
+                );
+              },
+            ),
+          ],
         );
       },
     );
   }
 }
+class _ProductGridCard extends StatelessWidget {
+  const _ProductGridCard({
+    required this.product,
+    required this.importing,
+    required this.onImport,
+  });
 
+  final Product product;
+  final bool importing;
+  final VoidCallback onImport;
+
+  Widget _placeholderIcon(ColorScheme scheme) {
+    return Container(
+      height: 72,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: scheme.primary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(Icons.inventory_2_rounded, color: scheme.primary, size: 28),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color mutedTextColor = _mutedTextColor(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SupplierProductDetailPage(
+                product: product,
+                importing: importing,
+                onImport: onImport,
+              ),
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              product.imageUrl.isNotEmpty
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.network(
+                        product.imageUrl,
+                        height: 72,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            _placeholderIcon(scheme),
+                      ),
+                    )
+                  : _placeholderIcon(scheme),
+              const SizedBox(height: 8),
+              Text(
+                product.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'ETB ${product.price.toStringAsFixed(2)}',
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 12,
+                  color: mutedTextColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: importing ? null : onImport,
+                  child: importing
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Import'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 class _SupplierOrderTile extends StatelessWidget {
   const _SupplierOrderTile({required this.order, required this.onTap});
 
@@ -1228,9 +1411,9 @@ class _SupplierOrderTile extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.06),
+            color: scheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.primary.withOpacity(0.14)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
           ),
           child: Column(
             children: [
@@ -1310,9 +1493,9 @@ class _SupplierActivityTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.06),
+        color: scheme.primary.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
       ),
       child: Row(
         children: [
@@ -1320,7 +1503,7 @@ class _SupplierActivityTile extends StatelessWidget {
             height: 38,
             width: 38,
             decoration: BoxDecoration(
-              color: activityColor.withOpacity(0.12),
+              color: activityColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
@@ -1388,9 +1571,9 @@ class _StatusPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Text(
         _statusLabel(label),
@@ -1417,7 +1600,7 @@ class _Avatar extends StatelessWidget {
       height: 44,
       width: 44,
       decoration: BoxDecoration(
-        color: color.withOpacity(0.16),
+        color: color.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Center(
@@ -1449,9 +1632,9 @@ class _SupplierLoadingView extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.06),
+            color: scheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: scheme.primary.withOpacity(0.14)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1491,9 +1674,9 @@ class _SupplierErrorView extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.06),
+            color: scheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: scheme.primary.withOpacity(0.14)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1552,8 +1735,8 @@ List<SupplierOrder> _ordersForSupplier(
 
 Color _mutedTextColor(BuildContext context) {
   final ThemeData theme = Theme.of(context);
-  return theme.colorScheme.onSurface.withOpacity(
-    theme.brightness == Brightness.dark ? 0.78 : 0.68,
+  return theme.colorScheme.onSurface.withValues(
+    alpha: theme.brightness == Brightness.dark ? 0.78 : 0.68,
   );
 }
 

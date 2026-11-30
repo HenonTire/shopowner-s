@@ -196,7 +196,7 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
                     width: 76,
                     height: 76,
                     decoration: BoxDecoration(
-                      color: scheme.primary.withOpacity(0.10),
+                      color: scheme.primary.withValues(alpha: 0.10),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(Icons.mark_email_read_outlined, color: scheme.primary, size: 36),
@@ -216,7 +216,7 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
                     context,
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: scheme.onSurface.withOpacity(0.62),
+                    color: scheme.onSurface.withValues(alpha: 0.62),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -235,7 +235,7 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
                         context,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: scheme.onSurface.withOpacity(0.60),
+                        color: scheme.onSurface.withValues(alpha: 0.60),
                       ),
                     ),
                   ],
@@ -272,12 +272,12 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
                       ? SizedBox(
                           height: 16,
                           width: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onSurface.withOpacity(0.4)),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onSurface.withValues(alpha: 0.4)),
                         )
                       : (_resendSeconds > 0
                           ? Text(
                               'Resend in ${_resendSeconds}s',
-                              style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.5)),
+                              style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.5)),
                             )
                           : GestureDetector(
                               onTap: _resend,

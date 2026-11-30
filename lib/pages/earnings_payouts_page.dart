@@ -17,7 +17,8 @@ class EarningsPayoutsPage extends ConsumerStatefulWidget {
   final ValueChanged<bool>? onThemeChanged;
 
   @override
-  ConsumerState<EarningsPayoutsPage> createState() => _EarningsPayoutsPageState();
+  ConsumerState<EarningsPayoutsPage> createState() =>
+      _EarningsPayoutsPageState();
 }
 
 class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
@@ -89,7 +90,18 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
 
   String _formatDate(DateTime value) {
     const List<String> months = <String>[
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${months[value.month - 1]} ${value.day}, ${value.year}';
   }
@@ -101,14 +113,18 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
 
   Color _muted(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return theme.colorScheme.onSurface.withOpacity(theme.brightness == Brightness.dark ? 0.76 : 0.64);
+    return theme.colorScheme.onSurface.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.76 : 0.64,
+    );
   }
 
   Color _statusColor(Object status) {
     if (status == EarningStatus.available || status == PayoutStatus.completed) {
       return const Color(0xFF1B8F4D);
     }
-    if (status == EarningStatus.pendingPayout || status == PayoutStatus.requested || status == PayoutStatus.processing) {
+    if (status == EarningStatus.pendingPayout ||
+        status == PayoutStatus.requested ||
+        status == PayoutStatus.processing) {
       return const Color(0xFFB7791F);
     }
     if (status == EarningStatus.paidOut) {
@@ -121,48 +137,71 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AppThemes.poppins(context, fontSize: 9.5, fontWeight: FontWeight.w700, color: color),
+        style: AppThemes.poppins(
+          context,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
       ),
     );
   }
 
   // ── Shared card chrome ──
-Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding}) {
-  final ColorScheme scheme = Theme.of(context).colorScheme;
-  return Container(
-    width: double.infinity,
-    padding: padding ?? const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: scheme.surface,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: scheme.outlineVariant.withOpacity(0.4), width: 0.2),
-    ),
-    child: child,
-  );
-}
+  Widget _card(
+    BuildContext context, {
+    required Widget child,
+    EdgeInsets? padding,
+  }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: padding ?? const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.4),
+          width: 0.2,
+        ),
+      ),
+      child: child,
+    );
+  }
 
-  Widget _summaryCard(BuildContext context, {required String label, required String value, required IconData icon}) {
+  Widget _summaryCard(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required IconData icon,
+  }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.outlineVariant.withOpacity(0.4), width: 0.2),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.4),
+          width: 0.2,
+        ),
       ),
       child: Row(
         children: <Widget>[
           Container(
             height: 36,
             width: 36,
-            decoration: BoxDecoration(color: scheme.primary.withOpacity(0.10), borderRadius: BorderRadius.circular(11)),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(11),
+            ),
             child: Icon(icon, size: 18, color: scheme.primary),
           ),
           const SizedBox(width: 10),
@@ -171,15 +210,28 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppThemes.poppins(context, fontSize: 10, color: _muted(context), fontWeight: FontWeight.w500)),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 10,
+                    color: _muted(context),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
                 const SizedBox(height: 3),
-                Text(value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppThemes.poppins(context, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ],
             ),
           ),
@@ -202,18 +254,34 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
             children: <Widget>[
               Icon(Icons.cloud_off_rounded, color: scheme.primary, size: 34),
               const SizedBox(height: 10),
-              Text('Could not load payment data.',
-                  textAlign: TextAlign.center, style: AppThemes.poppins(context, fontSize: 14, fontWeight: FontWeight.w700)),
+              Text(
+                'Could not load payment data.',
+                textAlign: TextAlign.center,
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 6),
               Text(
                 error.toString(),
                 textAlign: TextAlign.center,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: AppThemes.poppins(context, fontSize: 11, color: _muted(context), fontWeight: FontWeight.w500),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 11,
+                  color: _muted(context),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               const SizedBox(height: 12),
-              TextButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh_rounded), label: const Text('Retry')),
+              TextButton.icon(
+                onPressed: _refresh,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
+              ),
             ],
           ),
         ),
@@ -224,11 +292,15 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
   // ── Filters ──
   Widget _filters(BuildContext context, PaginatedEarnings history) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final bool hasActiveFilters = _statusFilter != null || _searchController.text.isNotEmpty;
+    final bool hasActiveFilters =
+        _statusFilter != null || _searchController.text.isNotEmpty;
 
     final OutlineInputBorder inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.2), width: 0.2),
+      borderSide: BorderSide(
+        color: scheme.outlineVariant.withValues(alpha: 0.2),
+        width: 0.2,
+      ),
     );
 
     return _card(
@@ -236,26 +308,42 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-         TextField(
+          TextField(
             controller: _searchController,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _applyQuery(),
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
               hintText: 'Search by role',
-              hintStyle: TextStyle(fontSize: 13, color: scheme.onSurface.withOpacity(0.38)),
-              prefixIcon: Icon(Icons.search_rounded, size: 20, color: scheme.onSurface.withOpacity(0.38)),
+              hintStyle: TextStyle(
+                fontSize: 13,
+                color: scheme.onSurface.withValues(alpha: 0.38),
+              ),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: scheme.onSurface.withValues(alpha: 0.38),
+              ),
               suffixIcon: IconButton(
                 tooltip: 'Search',
                 onPressed: _applyQuery,
-                icon: Icon(Icons.arrow_forward_rounded, size: 18, color: scheme.primary.withOpacity(0.8)),
+                icon: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 18,
+                  color: scheme.primary.withValues(alpha: 0.8),
+                ),
               ),
               filled: true,
-              fillColor: scheme.surfaceContainerHighest.withOpacity(0.3),
-              contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.3),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 14,
+                horizontal: 16,
+              ),
               border: inputBorder,
               enabledBorder: inputBorder,
-              focusedBorder: inputBorder.copyWith(borderSide: BorderSide(color: scheme.primary.withOpacity(0.2))),
+              focusedBorder: inputBorder.copyWith(
+                borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.2)),
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -267,17 +355,36 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
                   style: TextStyle(fontSize: 12, color: scheme.onSurface),
                   decoration: InputDecoration(
                     filled: false,
-                    
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
+
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 0,
+                      horizontal: 10,
+                    ),
                     isDense: true,
                     border: inputBorder,
                     enabledBorder: inputBorder,
-                    focusedBorder: inputBorder.copyWith(borderSide: BorderSide(color: scheme.primary.withOpacity(0.65))),
+                    focusedBorder: inputBorder.copyWith(
+                      borderSide: BorderSide(
+                        color: scheme.primary.withValues(alpha: 0.65),
+                      ),
+                    ),
                   ),
                   items: <DropdownMenuItem<EarningStatus?>>[
-                    const DropdownMenuItem<EarningStatus?>(value: null, child: Text('All statuses', style: TextStyle(fontSize: 12))),
+                    const DropdownMenuItem<EarningStatus?>(
+                      value: null,
+                      child: Text(
+                        'All statuses',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
                     ...EarningStatus.values.map(
-                      (EarningStatus s) => DropdownMenuItem<EarningStatus?>(value: s, child: Text(s.label, style: const TextStyle(fontSize: 12))),
+                      (EarningStatus s) => DropdownMenuItem<EarningStatus?>(
+                        value: s,
+                        child: Text(
+                          s.label,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
                     ),
                   ],
                   onChanged: (EarningStatus? value) {
@@ -287,7 +394,13 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
                 ),
               ),
               const SizedBox(width: 8),
-              _actionIconBtn(context, icon: Icons.close_rounded, tooltip: 'Clear filters', onTap: _clearFilters, danger: true),
+              _actionIconBtn(
+                context,
+                icon: Icons.close_rounded,
+                tooltip: 'Clear filters',
+                onTap: _clearFilters,
+                danger: true,
+              ),
             ],
           ),
           if (hasActiveFilters) ...<Widget>[
@@ -297,28 +410,49 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
               runSpacing: 6,
               children: <Widget>[
                 if (_searchController.text.isNotEmpty)
-                  _filterChip(context, label: _searchController.text, icon: Icons.search_rounded, onRemove: () {
-                    setState(() => _searchController.clear());
-                    _applyQuery();
-                  }),
+                  _filterChip(
+                    context,
+                    label: _searchController.text,
+                    icon: Icons.search_rounded,
+                    onRemove: () {
+                      setState(() => _searchController.clear());
+                      _applyQuery();
+                    },
+                  ),
                 if (_statusFilter != null)
-                  _filterChip(context, label: _statusFilter!.label, icon: Icons.filter_alt_rounded, onRemove: () {
-                    setState(() => _statusFilter = null);
-                    _applyQuery();
-                  }),
+                  _filterChip(
+                    context,
+                    label: _statusFilter!.label,
+                    icon: Icons.filter_alt_rounded,
+                    onRemove: () {
+                      setState(() => _statusFilter = null);
+                      _applyQuery();
+                    },
+                  ),
               ],
             ),
           ],
           const SizedBox(height: 10),
-          Text('${history.total} records',
-              style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.45))),
+          Text(
+            '${history.total} records',
+            style: AppThemes.poppins(
+              context,
+              fontSize: 11,
+              color: scheme.onSurface.withValues(alpha: 0.45),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _actionIconBtn(BuildContext context,
-      {required IconData icon, required String tooltip, required VoidCallback onTap, bool danger = false}) {
+  Widget _actionIconBtn(
+    BuildContext context, {
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+    bool danger = false,
+  }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Tooltip(
       message: tooltip,
@@ -331,27 +465,43 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-          color: danger ? scheme.error.withOpacity(0.3) : scheme.outlineVariant.withOpacity(0.6),
-          width: 0.7,
-        ),
-            color: danger ? scheme.error.withOpacity(0.06) : scheme.surfaceContainerHighest.withOpacity(0.3),
+              color: danger
+                  ? scheme.error.withValues(alpha: 0.3)
+                  : scheme.outlineVariant.withValues(alpha: 0.6),
+              width: 0.7,
+            ),
+            color: danger
+                ? scheme.error.withValues(alpha: 0.06)
+                : scheme.surfaceContainerHighest.withValues(alpha: 0.3),
           ),
-          child: Icon(icon, size: 18, color: danger ? scheme.error : scheme.onSurface.withOpacity(0.55)),
+          child: Icon(
+            icon,
+            size: 18,
+            color: danger ? scheme.error : scheme.onSurface.withValues(alpha: 0.55),
+          ),
         ),
       ),
     );
   }
 
-  Widget _filterChip(BuildContext context, {required String label, required IconData icon, required VoidCallback onRemove}) {
+  Widget _filterChip(
+    BuildContext context, {
+    required String label,
+    required IconData icon,
+    required VoidCallback onRemove,
+  }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onRemove,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
-          color: scheme.primary.withOpacity(0.09),
+          color: scheme.primary.withValues(alpha: 0.09),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: scheme.primary.withOpacity(0.22), width: 0.2),
+          border: Border.all(
+            color: scheme.primary.withValues(alpha: 0.22),
+            width: 0.2,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -360,10 +510,17 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
             const SizedBox(width: 5),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 100),
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w600, color: scheme.primary)),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.primary,
+                ),
+              ),
             ),
             const SizedBox(width: 5),
             Icon(Icons.close_rounded, size: 10, color: scheme.primary),
@@ -376,7 +533,11 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
   // ── Earnings list (was DataTable) ──
   Widget _earningsList(BuildContext context, PaginatedEarnings history) {
     if (history.items.isEmpty) {
-      return _emptyState(context, 'No earnings found', Icons.receipt_long_outlined);
+      return _emptyState(
+        context,
+        'No earnings found',
+        Icons.receipt_long_outlined,
+      );
     }
     return Column(
       children: history.items.map((EarningRecord row) {
@@ -391,26 +552,53 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
                 Container(
                   width: 38,
                   height: 38,
-                  decoration: BoxDecoration(color: statusColor.withOpacity(0.10), borderRadius: BorderRadius.circular(11)),
-                  child: Icon(Icons.payments_rounded, size: 18, color: statusColor),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.payments_rounded,
+                    size: 18,
+                    color: statusColor,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(row.role.isEmpty ? 'Earning' : row.role,
-                          style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700)),
+                      Text(
+                        row.role.isEmpty ? 'Earning' : row.role,
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       const SizedBox(height: 3),
-                      Text('${_formatDate(row.date)} · #${_shortId(row.orderId)}',
-                          style: AppThemes.poppins(context, fontSize: 10.5, color: _muted(context), fontWeight: FontWeight.w500)),
+                      Text(
+                        '${_formatDate(row.date)} · #${_shortId(row.orderId)}',
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 10.5,
+                          color: _muted(context),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: <Widget>[
-                    Text(_formatCurrency(row.amount), style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w800)),
+                    Text(
+                      _formatCurrency(row.amount),
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 5),
                     _statusBadge(context, row.status.label, statusColor),
                   ],
@@ -426,7 +614,11 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
   // ── Payouts list (was DataTable) ──
   Widget _payoutsList(BuildContext context, PaginatedPayouts payouts) {
     if (payouts.items.isEmpty) {
-      return _emptyState(context, 'No payout requests yet', Icons.account_balance_outlined);
+      return _emptyState(
+        context,
+        'No payout requests yet',
+        Icons.account_balance_outlined,
+      );
     }
     return Column(
       children: payouts.items.map((PayoutRecord row) {
@@ -444,18 +636,39 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
                     Container(
                       width: 38,
                       height: 38,
-                      decoration: BoxDecoration(color: statusColor.withOpacity(0.10), borderRadius: BorderRadius.circular(11)),
-                      child: Icon(Icons.account_balance_wallet_rounded, size: 18, color: statusColor),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        Icons.account_balance_wallet_rounded,
+                        size: 18,
+                        color: statusColor,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(_formatCurrency(row.amount), style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w800)),
+                          Text(
+                            _formatCurrency(row.amount),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                           const SizedBox(height: 3),
-                          Text(_formatDate(row.requestDate),
-                              style: AppThemes.poppins(context, fontSize: 10.5, color: _muted(context), fontWeight: FontWeight.w500)),
+                          Text(
+                            _formatDate(row.requestDate),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 10.5,
+                              color: _muted(context),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -463,21 +676,40 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
                   ],
                 ),
                 const SizedBox(height: 10),
-                Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant.withOpacity(0.4)),
+                Divider(
+                  height: 1,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outlineVariant.withValues(alpha: 0.4),
+                ),
                 const SizedBox(height: 10),
                 Row(
                   children: <Widget>[
                     Expanded(
-                      child: _payoutMeta(context, label: 'Method', value: row.payoutMethod.isEmpty ? '-' : row.payoutMethod),
+                      child: _payoutMeta(
+                        context,
+                        label: 'Method',
+                        value: row.payoutMethod.isEmpty
+                            ? '-'
+                            : row.payoutMethod,
+                      ),
                     ),
                     Expanded(
-                      child: _payoutMeta(context, label: 'Account', value: row.payoutAccount.isEmpty ? '-' : row.payoutAccount),
+                      child: _payoutMeta(
+                        context,
+                        label: 'Account',
+                        value: row.payoutAccount.isEmpty
+                            ? '-'
+                            : row.payoutAccount,
+                      ),
                     ),
                     Expanded(
                       child: _payoutMeta(
                         context,
                         label: 'Reference',
-                        value: row.providerReference?.isNotEmpty == true ? row.providerReference! : '-',
+                        value: row.providerReference?.isNotEmpty == true
+                            ? row.providerReference!
+                            : '-',
                       ),
                     ),
                   ],
@@ -490,18 +722,34 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
     );
   }
 
-  Widget _payoutMeta(BuildContext context, {required String label, required String value}) {
+  Widget _payoutMeta(
+    BuildContext context, {
+    required String label,
+    required String value,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label.toUpperCase(),
-            style: AppThemes.poppins(context, fontSize: 8.5, fontWeight: FontWeight.w700, color: _muted(context))
-                .copyWith(letterSpacing: 0.6)),
+        Text(
+          label.toUpperCase(),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 8.5,
+            fontWeight: FontWeight.w700,
+            color: _muted(context),
+          ).copyWith(letterSpacing: 0.6),
+        ),
         const SizedBox(height: 3),
-        Text(value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppThemes.poppins(context, fontSize: 11.5, fontWeight: FontWeight.w600)),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppThemes.poppins(
+            context,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ],
     );
   }
@@ -515,17 +763,34 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
     required ValueChanged<int> onPageChange,
   }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final int totalPages = pageSize == 0 ? 1 : (total / pageSize).ceil().clamp(1, 1 << 30);
+    final int totalPages = pageSize == 0
+        ? 1
+        : (total / pageSize).ceil().clamp(1, 1 << 30);
     return Row(
       children: <Widget>[
-        Text('Page $page of $totalPages',
-            style: AppThemes.poppins(context, fontSize: 12, color: _muted(context), fontWeight: FontWeight.w600)),
+        Text(
+          'Page $page of $totalPages',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            color: _muted(context),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         const Spacer(),
-        _actionIconBtn(context,
-            icon: Icons.chevron_left_rounded, tooltip: 'Previous page', onTap: page <= 1 ? () {} : () => onPageChange(page - 1)),
+        _actionIconBtn(
+          context,
+          icon: Icons.chevron_left_rounded,
+          tooltip: 'Previous page',
+          onTap: page <= 1 ? () {} : () => onPageChange(page - 1),
+        ),
         const SizedBox(width: 8),
-        _actionIconBtn(context,
-            icon: Icons.chevron_right_rounded, tooltip: 'Next page', onTap: !hasMore ? () {} : () => onPageChange(page + 1)),
+        _actionIconBtn(
+          context,
+          icon: Icons.chevron_right_rounded,
+          tooltip: 'Next page',
+          onTap: !hasMore ? () {} : () => onPageChange(page + 1),
+        ),
         if (scheme.brightness == Brightness.dark) const SizedBox.shrink(),
       ],
     );
@@ -547,10 +812,30 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
             mainAxisSpacing: 10,
             childAspectRatio: 2.1,
             children: <Widget>[
-              _summaryCard(context, label: 'Total Earnings', value: _formatCurrency(s.totalEarnings), icon: Icons.payments_rounded),
-              _summaryCard(context, label: 'Available Balance', value: _formatCurrency(s.availableBalance), icon: Icons.account_balance_wallet_rounded),
-              _summaryCard(context, label: 'Pending Payout', value: _formatCurrency(s.pendingEarnings), icon: Icons.hourglass_top_rounded),
-              _summaryCard(context, label: 'Withdrawn Amount', value: _formatCurrency(s.withdrawnAmount), icon: Icons.outbox_rounded),
+              _summaryCard(
+                context,
+                label: 'Total Earnings',
+                value: _formatCurrency(s.totalEarnings),
+                icon: Icons.payments_rounded,
+              ),
+              _summaryCard(
+                context,
+                label: 'Available Balance',
+                value: _formatCurrency(s.availableBalance),
+                icon: Icons.account_balance_wallet_rounded,
+              ),
+              _summaryCard(
+                context,
+                label: 'Pending Payout',
+                value: _formatCurrency(s.pendingEarnings),
+                icon: Icons.hourglass_top_rounded,
+              ),
+              _summaryCard(
+                context,
+                label: 'Withdrawn Amount',
+                value: _formatCurrency(s.withdrawnAmount),
+                icon: Icons.outbox_rounded,
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -583,15 +868,26 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
           Row(
             children: <Widget>[
               Expanded(
-                child: Text('Current Balance', style: AppThemes.poppins(context, fontSize: 16, fontWeight: FontWeight.w700)),
+                child: Text(
+                  'Current Balance',
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               ElevatedButton.icon(
-                onPressed: s.availableBalance > 0 ? () => _showPayoutSheet(dashboard) : null,
+                onPressed: s.availableBalance > 0
+                    ? () => _showPayoutSheet(dashboard)
+                    : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: scheme.primary,
                   foregroundColor: scheme.onPrimary,
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 icon: const Icon(Icons.add_card_rounded, size: 18),
                 label: const Text('Request'),
@@ -603,9 +899,21 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
             spacing: 10,
             runSpacing: 10,
             children: <Widget>[
-              _balancePill(context, 'Available', _formatCurrency(s.availableBalance)),
-              _balancePill(context, 'Pending', _formatCurrency(s.pendingEarnings)),
-              _balancePill(context, 'Withdrawn', _formatCurrency(s.withdrawnAmount)),
+              _balancePill(
+                context,
+                'Available',
+                _formatCurrency(s.availableBalance),
+              ),
+              _balancePill(
+                context,
+                'Pending',
+                _formatCurrency(s.pendingEarnings),
+              ),
+              _balancePill(
+                context,
+                'Withdrawn',
+                _formatCurrency(s.withdrawnAmount),
+              ),
             ],
           ),
         ],
@@ -619,23 +927,46 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
       width: 150,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withOpacity(0.3),
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.3),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant.withOpacity(0.4), width: 0.2),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.4),
+          width: 0.2,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(label, style: AppThemes.poppins(context, fontSize: 10, color: _muted(context), fontWeight: FontWeight.w500)),
+          Text(
+            label,
+            style: AppThemes.poppins(
+              context,
+              fontSize: 10,
+              color: _muted(context),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
           const SizedBox(height: 3),
-          Text(value,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700)),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppThemes.poppins(
+              context,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _payoutsTab(BuildContext context, EarningsDashboard dashboard, PaginatedPayouts payouts) {
+  Widget _payoutsTab(
+    BuildContext context,
+    EarningsDashboard dashboard,
+    PaginatedPayouts payouts,
+  ) {
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -644,7 +975,14 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
         children: <Widget>[
           _balanceCard(context, dashboard),
           const SizedBox(height: 16),
-          Text('Payout History', style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
+          Text(
+            'Payout History',
+            style: AppThemes.poppins(
+              context,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 10),
           _payoutsList(context, payouts),
           const SizedBox(height: 20),
@@ -659,159 +997,82 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
       context,
       child: Column(
         children: <Widget>[
-          Icon(icon, size: 32, color: scheme.primary.withOpacity(0.6)),
+          Icon(icon, size: 32, color: scheme.primary.withValues(alpha: 0.6)),
           const SizedBox(height: 8),
-          Text(title, style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(
+            title,
+            style: AppThemes.poppins(
+              context,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
   }
 
   Future<void> _showPayoutSheet(EarningsDashboard dashboard) async {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextEditingController amountController = TextEditingController();
-    String? errorText;
-
-    await showModalBottomSheet<void>(
+    final EarningsRepository repository = ref.read(earningsRepositoryProvider);
+    final bool? submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(24),
+          topRight: Radius.circular(24),
+        ),
+      ),
       builder: (BuildContext sheetContext) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setSheetState) {
-            bool submitting = false;
-
-            Future<void> submit() async {
-              if (submitting) return;
-              final String rawAmount = amountController.text.trim();
-              final double? amount = rawAmount.isEmpty ? null : double.tryParse(rawAmount);
-
-              if (rawAmount.isNotEmpty && amount == null) {
-                setSheetState(() => errorText = 'Enter a valid amount.');
-                return;
-              }
-              if (amount != null && amount <= 0) {
-                setSheetState(() => errorText = 'Amount must be greater than 0.');
-                return;
-              }
-              if (amount != null && amount > dashboard.summary.availableBalance) {
-                setSheetState(() => errorText = 'Amount exceeds available balance.');
-                return;
-              }
-
-              setSheetState(() {
-                submitting = true;
-                errorText = null;
-              });
-
-              final NavigatorState navigator = Navigator.of(sheetContext);
-              final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-              final EarningsRepository repository = ref.read(earningsRepositoryProvider);
-
-              try {
-                await repository.requestPayout(PayoutRequestPayload(amount: amount));
-                if (!mounted) return;
-                navigator.pop();
-                await _refresh();
-                if (!mounted) return;
-                messenger.showSnackBar(const SnackBar(content: Text('Payout request submitted.')));
-              } catch (e) {
-                setSheetState(() {
-                  submitting = false;
-                  errorText = e.toString();
-                });
-              }
-            }
-
-            final OutlineInputBorder sheetBorder = OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.6), width: 0.8),
-            );
-
-            return Padding(
-              padding: EdgeInsets.only(left: 20, right: 20, top: 16, bottom: MediaQuery.of(context).viewInsets.bottom + 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: BorderRadius.circular(4)),
-                    ),
-                  ),
-                  Text('Request Payout', style: AppThemes.poppins(context, fontSize: 17, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Leave the amount blank to withdraw your full available balance. Your saved payout account is used automatically.',
-                    style: AppThemes.poppins(context, fontSize: 11.5, color: scheme.onSurface.withOpacity(0.55), fontWeight: FontWeight.w500)
-                        .copyWith(height: 1.4),
-                  ),
-                  const SizedBox(height: 18),
-                  TextField(
-                    controller: amountController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                    decoration: InputDecoration(
-                      border: sheetBorder,
-                      enabledBorder: sheetBorder,
-                      focusedBorder: sheetBorder.copyWith(borderSide: BorderSide(color: scheme.primary.withOpacity(0.65), width: 1.0)),
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHighest.withOpacity(0.3),
-                      labelText: 'Withdrawal amount (optional)',
-                      labelStyle: const TextStyle(fontSize: 12),
-                      prefixIcon: Icon(Icons.payments_rounded, color: scheme.primary, size: 20),
-                      helperText: 'Available: ${_formatCurrency(dashboard.summary.availableBalance)}',
-                    ),
-                    style: const TextStyle(fontSize: 13),
-                    onChanged: (_) => setSheetState(() => errorText = null),
-                  ),
-                  if (errorText != null) ...<Widget>[
-                    const SizedBox(height: 10),
-                    Text(errorText!,
-                        style: AppThemes.poppins(context, fontSize: 12, color: scheme.error, fontWeight: FontWeight.w700)),
-                  ],
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: submitting ? null : submit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: scheme.primary,
-                        foregroundColor: scheme.onPrimary,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      icon: submitting
-                          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onPrimary))
-                          : const Icon(Icons.check_rounded),
-                      label: Text(submitting ? 'Submitting...' : 'Submit Request'),
-                    ),
-                  ),
-                ],
-              ),
+        return _PayoutRequestSheet(
+          availableBalance: dashboard.summary.availableBalance,
+          availableBalanceLabel: _formatCurrency(
+            dashboard.summary.availableBalance,
+          ),
+          onSubmit: (double? amount) {
+            return repository.requestPayout(
+              PayoutRequestPayload(amount: amount),
             );
           },
         );
       },
     );
 
-    amountController.dispose();
+    if (!mounted || submitted != true) return;
+    await _refresh();
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Payout request submitted.')));
   }
 
-  // ── Header + pill tabs (replaces AppBar) ──
+  // Header + pill tabs (replaces AppBar)
   Widget _buildHeader(BuildContext context, ColorScheme scheme) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Row(
         children: <Widget>[
-          Expanded(
-            child: Text('Earnings & Payouts', style: AppThemes.poppins(context, fontSize: 20, fontWeight: FontWeight.w800)),
+          IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).pop(),
+            icon: Icon(Icons.arrow_back, color: scheme.onSurface),
           ),
-          _actionIconBtn(context, icon: Icons.refresh_rounded, tooltip: 'Refresh', onTap: _refresh),
+          Expanded(
+            child: Text(
+              'Earnings & Payouts',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          _actionIconBtn(
+            context,
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onTap: _refresh,
+          ),
         ],
       ),
     );
@@ -821,20 +1082,37 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
-        decoration: BoxDecoration(color: scheme.onSurface.withOpacity(0.06), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(
+          color: scheme.onSurface.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(12),
+        ),
         child: TabBar(
           controller: _tabController,
           indicator: BoxDecoration(
             color: scheme.surface,
             borderRadius: BorderRadius.circular(10),
-            boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withOpacity(0.07), blurRadius: 6, offset: const Offset(0, 2))],
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.07),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           indicatorSize: TabBarIndicatorSize.tab,
           dividerColor: Colors.transparent,
           labelColor: scheme.primary,
-          unselectedLabelColor: scheme.onSurface.withOpacity(0.5),
-          labelStyle: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700),
-          unselectedLabelStyle: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w500),
+          unselectedLabelColor: scheme.onSurface.withValues(alpha: 0.5),
+          labelStyle: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+          unselectedLabelStyle: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
           padding: const EdgeInsets.all(4),
           tabs: const <Tab>[
             Tab(text: 'Earnings'),
@@ -849,9 +1127,15 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
-    final AsyncValue<EarningsDashboard> dashboardAsync = ref.watch(earningsDashboardProvider);
-    final AsyncValue<PaginatedPayouts> payoutsAsync = ref.watch(payoutsProvider);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
+    final AsyncValue<EarningsDashboard> dashboardAsync = ref.watch(
+      earningsDashboardProvider,
+    );
+    final AsyncValue<PaginatedPayouts> payoutsAsync = ref.watch(
+      payoutsProvider,
+    );
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -874,11 +1158,13 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
               Expanded(
                 child: dashboardAsync.when(
                   loading: _loadingView,
-                  error: (Object error, StackTrace stackTrace) => _errorView(context, error),
+                  error: (Object error, StackTrace stackTrace) =>
+                      _errorView(context, error),
                   data: (EarningsDashboard dashboard) {
                     return payoutsAsync.when(
                       loading: _loadingView,
-                      error: (Object error, StackTrace stackTrace) => _errorView(context, error),
+                      error: (Object error, StackTrace stackTrace) =>
+                          _errorView(context, error),
                       data: (PaginatedPayouts payouts) {
                         return TabBarView(
                           controller: _tabController,
@@ -894,6 +1180,211 @@ Widget _card(BuildContext context, {required Widget child, EdgeInsets? padding})
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PayoutRequestSheet extends StatefulWidget {
+  const _PayoutRequestSheet({
+    required this.availableBalance,
+    required this.availableBalanceLabel,
+    required this.onSubmit,
+  });
+
+  final double availableBalance;
+  final String availableBalanceLabel;
+  final Future<void> Function(double? amount) onSubmit;
+
+  @override
+  State<_PayoutRequestSheet> createState() => _PayoutRequestSheetState();
+}
+
+class _PayoutRequestSheetState extends State<_PayoutRequestSheet> {
+  late final TextEditingController _amountController;
+  bool _submitting = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _amountController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    final String rawAmount = _amountController.text.trim();
+    final double? amount = rawAmount.isEmpty
+        ? null
+        : double.tryParse(rawAmount);
+
+    if (rawAmount.isNotEmpty && amount == null) {
+      setState(() => _errorText = 'Enter a valid amount.');
+      return;
+    }
+    if (amount != null && amount <= 0) {
+      setState(() => _errorText = 'Amount must be greater than 0.');
+      return;
+    }
+    if (amount != null && amount > widget.availableBalance) {
+      setState(() => _errorText = 'Amount exceeds available balance.');
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+
+    try {
+      await widget.onSubmit(amount);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorText = e.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final OutlineInputBorder sheetBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(
+        color: scheme.outlineVariant.withValues(alpha: 0.6),
+        width: 0.8,
+      ),
+    );
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: scheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            Text(
+              'Request Payout',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Leave the amount blank to withdraw your full available balance. Your saved payout account is used automatically.',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 11.5,
+                color: scheme.onSurface.withValues(alpha: 0.55),
+                fontWeight: FontWeight.w500,
+              ).copyWith(height: 1.4),
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              controller: _amountController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              ],
+              decoration: InputDecoration(
+                border: sheetBorder,
+                enabledBorder: sheetBorder,
+                focusedBorder: sheetBorder.copyWith(
+                  borderSide: BorderSide(
+                    color: scheme.primary.withValues(alpha: 0.65),
+                    width: 1.0,
+                  ),
+                ),
+                filled: true,
+                fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                labelText: 'Withdrawal amount (optional)',
+                labelStyle: const TextStyle(fontSize: 12),
+                prefixIcon: Icon(
+                  Icons.payments_rounded,
+                  color: scheme.primary,
+                  size: 20,
+                ),
+                helperText: 'Available: ${widget.availableBalanceLabel}',
+              ),
+              style: const TextStyle(fontSize: 13),
+              onChanged: (_) {
+                if (_errorText != null) {
+                  setState(() => _errorText = null);
+                }
+              },
+            ),
+            if (_errorText != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                _errorText!,
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 12,
+                  color: scheme.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _submitting ? null : _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: _submitting
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: scheme.onPrimary,
+                        ),
+                      )
+                    : const Icon(Icons.check_rounded),
+                label: Text(_submitting ? 'Submitting...' : 'Submit Request'),
+              ),
+            ),
+          ],
         ),
       ),
     );

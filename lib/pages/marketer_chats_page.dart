@@ -175,7 +175,7 @@ class MarketerChatsPage extends StatelessWidget {
                   style: AppThemes.poppins(
                     context,
                     fontSize: 12,
-                    color: scheme.onSurface.withOpacity(0.68),
+                    color: scheme.onSurface.withValues(alpha: 0.68),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -197,10 +197,10 @@ class MarketerChatsPage extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: scheme.surface,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: scheme.onSurface.withOpacity(0.1)),
+                            border: Border.all(color: scheme.onSurface.withValues(alpha: 0.1)),
                             boxShadow: <BoxShadow>[
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
+                                color: Colors.black.withValues(alpha: 0.04),
                                 blurRadius: 10,
                                 offset: const Offset(0, 4),
                               ),
@@ -216,7 +216,7 @@ class MarketerChatsPage extends StatelessWidget {
                                     onTap: () => _openMarketerDetail(context, thread),
                                     child: CircleAvatar(
                                       radius: 22,
-                                      backgroundColor: thread.avatarColor.withOpacity(0.2),
+                                      backgroundColor: thread.avatarColor.withValues(alpha: 0.2),
                                       child: Text(
                                         _initials(thread.marketerName),
                                         style: AppThemes.poppins(
@@ -275,7 +275,7 @@ class MarketerChatsPage extends StatelessWidget {
                                           style: AppThemes.poppins(
                                             context,
                                             fontSize: 10,
-                                            color: scheme.onSurface.withOpacity(0.62),
+                                            color: scheme.onSurface.withValues(alpha: 0.62),
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -289,7 +289,7 @@ class MarketerChatsPage extends StatelessWidget {
                                       style: AppThemes.poppins(
                                         context,
                                         fontSize: 11,
-                                        color: scheme.onSurface.withOpacity(0.62),
+                                        color: scheme.onSurface.withValues(alpha: 0.62),
                                       ),
                                     ),
                                     const SizedBox(height: 6),
@@ -303,7 +303,7 @@ class MarketerChatsPage extends StatelessWidget {
                                             style: AppThemes.poppins(
                                               context,
                                               fontSize: 12,
-                                              color: scheme.onSurface.withOpacity(0.74),
+                                              color: scheme.onSurface.withValues(alpha: 0.74),
                                             ),
                                           ),
                                         ),

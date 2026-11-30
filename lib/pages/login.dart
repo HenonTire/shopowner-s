@@ -45,10 +45,10 @@ InputDecoration _inputDecoration(
   return InputDecoration(
     filled: false,
     hintText: hintText,
-    hintStyle: TextStyle(color: scheme.onSurface.withOpacity(0.8), fontSize: 14),
+    hintStyle: TextStyle(color: scheme.onSurface.withValues(alpha: 0.8), fontSize: 14),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.5), width: 0.8),
+      borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5), width: 0.8),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),

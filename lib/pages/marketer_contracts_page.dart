@@ -335,9 +335,9 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withOpacity(0.32)),
+        border: Border.all(color: color.withValues(alpha: 0.32)),
       ),
       child: Text(text, style: AppThemes.poppins(context, fontSize: 10, color: color, fontWeight: FontWeight.w700)),
     );
@@ -358,7 +358,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.onSurface.withOpacity(0.10)),
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.10)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -369,7 +369,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
-                  color: scheme.primary.withOpacity(0.08),
+                  color: scheme.primary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -385,12 +385,12 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
             decoration: BoxDecoration(
               color: scheme.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: scheme.onSurface.withOpacity(0.10)),
+              border: Border.all(color: scheme.onSurface.withValues(alpha: 0.10)),
             ),
             child: Row(
               children: <Widget>[
                 Expanded(child: _insightScopeChip(context, label: 'Active contracts', includePast: false, isLeft: true)),
-                Container(width: 1, height: 20, color: scheme.onSurface.withOpacity(0.08)),
+                Container(width: 1, height: 20, color: scheme.onSurface.withValues(alpha: 0.08)),
                 Expanded(child: _insightScopeChip(context, label: 'All contracts', includePast: true, isLeft: false)),
               ],
             ),
@@ -443,14 +443,14 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
             child: LinearProgressIndicator(
               value: revenueShare.clamp(0.0, 1.0),
               minHeight: 8,
-              backgroundColor: const Color(0xFFC62828).withOpacity(0.16),
+              backgroundColor: const Color(0xFFC62828).withValues(alpha: 0.16),
               color: const Color(0xFF1B8F4D),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             'Revenue-to-spend balance',
-            style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withOpacity(0.62)),
+            style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.62)),
           ),
           const SizedBox(height: 10),
           AnimatedSwitcher(
@@ -477,10 +477,10 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? scheme.primary : scheme.onSurface.withOpacity(0.04),
+          color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? scheme.primary : scheme.onSurface.withOpacity(0.1),
+            color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.1),
           ),
         ),
         child: Text(
@@ -489,7 +489,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
             context,
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: selected ? scheme.onPrimary : scheme.onSurface.withOpacity(0.74),
+            color: selected ? scheme.onPrimary : scheme.onSurface.withValues(alpha: 0.74),
           ),
         ),
       ),
@@ -514,7 +514,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? scheme.primary.withOpacity(0.14) : Colors.transparent,
+          color: selected ? scheme.primary.withValues(alpha: 0.14) : Colors.transparent,
           borderRadius: BorderRadius.horizontal(
             left: isLeft ? const Radius.circular(9) : Radius.zero,
             right: isLeft ? Radius.zero : const Radius.circular(9),
@@ -527,7 +527,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
               context,
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: selected ? scheme.primary : scheme.onSurface.withOpacity(0.72),
+              color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.72),
             ),
           ),
         ),
@@ -546,17 +546,17 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: scheme.onSurface.withOpacity(0.03),
+        color: scheme.onSurface.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(label, style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withOpacity(0.62), fontWeight: FontWeight.w600)),
+          Text(label, style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.62), fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           Text(value, style: AppThemes.poppins(context, fontSize: 12, color: valueColor, fontWeight: FontWeight.w700)),
           const SizedBox(height: 1),
-          Text(subtitle, style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withOpacity(0.56), fontWeight: FontWeight.w600)),
+          Text(subtitle, style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.56), fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -575,7 +575,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
           key: const ValueKey<String>('overview'),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: scheme.onSurface.withOpacity(0.03),
+            color: scheme.onSurface.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -584,7 +584,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('Top performer', style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withOpacity(0.62), fontWeight: FontWeight.w600)),
+                    Text('Top performer', style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.62), fontWeight: FontWeight.w600)),
                     Text(stats.topPerformer, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700)),
                     Text(_money(stats.topRevenue), style: AppThemes.poppins(context, fontSize: 11, color: const Color(0xFF1B8F4D), fontWeight: FontWeight.w700)),
                   ],
@@ -595,14 +595,14 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('Contract health', style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withOpacity(0.62), fontWeight: FontWeight.w600)),
+                    Text('Contract health', style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.62), fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(999),
                       child: LinearProgressIndicator(
                         value: onTrackRatio.clamp(0.0, 1.0),
                         minHeight: 7,
-                        backgroundColor: scheme.onSurface.withOpacity(0.08),
+                        backgroundColor: scheme.onSurface.withValues(alpha: 0.08),
                         color: const Color(0xFF1B8F4D),
                       ),
                     ),
@@ -622,7 +622,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
           key: const ValueKey<String>('efficiency'),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: scheme.onSurface.withOpacity(0.03),
+            color: scheme.onSurface.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -661,7 +661,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
           key: const ValueKey<String>('risks'),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: scheme.onSurface.withOpacity(0.03),
+            color: scheme.onSurface.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -694,7 +694,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label, style: AppThemes.poppins(context, fontSize: 8, color: scheme.onSurface.withOpacity(0.58), fontWeight: FontWeight.w600)),
+        Text(label, style: AppThemes.poppins(context, fontSize: 8, color: scheme.onSurface.withValues(alpha: 0.58), fontWeight: FontWeight.w600)),
         const SizedBox(height: 2),
         Text(value, style: AppThemes.poppins(context, fontSize: 10, color: color, fontWeight: FontWeight.w700)),
       ],
@@ -724,7 +724,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
           child: LinearProgressIndicator(
             value: ratio.clamp(0.0, 1.0),
             minHeight: 6,
-            backgroundColor: scheme.onSurface.withOpacity(0.08),
+            backgroundColor: scheme.onSurface.withValues(alpha: 0.08),
             color: color,
           ),
         ),
@@ -817,14 +817,14 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: scheme.onSurface.withOpacity(0.05),
+          color: scheme.onSurface.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: scheme.onSurface.withOpacity(0.10)),
+          border: Border.all(color: scheme.onSurface.withValues(alpha: 0.10)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 14, color: scheme.onSurface.withOpacity(0.72)),
+            Icon(icon, size: 14, color: scheme.onSurface.withValues(alpha: 0.72)),
             const SizedBox(width: 4),
             Text(
               label,
@@ -832,7 +832,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                 context,
                 fontSize: 8,
                 fontWeight: FontWeight.w600,
-                color: scheme.onSurface.withOpacity(0.72),
+                color: scheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ],
@@ -851,7 +851,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
-        color: scheme.onSurface.withOpacity(0.03),
+        color: scheme.onSurface.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
@@ -872,7 +872,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
               context,
               fontSize: 9,
               fontWeight: FontWeight.w600,
-              color: scheme.onSurface.withOpacity(0.58),
+              color: scheme.onSurface.withValues(alpha: 0.58),
             ),
           ),
         ],
@@ -898,14 +898,14 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
       duration: const Duration(milliseconds: 260),
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: focused ? scheme.primary.withOpacity(0.05) : scheme.surface,
+        color: focused ? scheme.primary.withValues(alpha: 0.05) : scheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: focused ? scheme.primary.withOpacity(0.34) : scheme.onSurface.withOpacity(0.10),
+          color: focused ? scheme.primary.withValues(alpha: 0.34) : scheme.onSurface.withValues(alpha: 0.10),
         ),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: focused ? scheme.primary.withOpacity(0.10) : Colors.black.withOpacity(0.03),
+            color: focused ? scheme.primary.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.03),
             blurRadius: focused ? 14 : 8,
             offset: const Offset(0, 5),
           ),
@@ -932,7 +932,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                           child: Row(
                             children: <Widget>[
                               CircleAvatar(
-                                backgroundColor: c.avatarColor.withOpacity(0.2),
+                                backgroundColor: c.avatarColor.withValues(alpha: 0.2),
                                 child: Text(
                                   _initials(c.name),
                                   style: AppThemes.poppins(
@@ -948,7 +948,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
                                     Text(c.name, style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
-                                    Text(c.specialization, style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withOpacity(0.65))),
+                                    Text(c.specialization, style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.65))),
                                   ],
                                 ),
                               ),
@@ -965,13 +965,13 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                       icon: Icon(
                         focused ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
                         size: 20,
-                        color: focused ? scheme.primary : scheme.onSurface.withOpacity(0.56),
+                        color: focused ? scheme.primary : scheme.onSurface.withValues(alpha: 0.56),
                       ),
                     ),
                     AnimatedRotation(
                       turns: expanded ? 0.5 : 0.0,
                       duration: const Duration(milliseconds: 220),
-                      child: Icon(Icons.keyboard_arrow_down_rounded, color: scheme.onSurface.withOpacity(0.62)),
+                      child: Icon(Icons.keyboard_arrow_down_rounded, color: scheme.onSurface.withValues(alpha: 0.62)),
                     ),
                   ],
                 ),
@@ -1054,7 +1054,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                         context,
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: scheme.onSurface.withOpacity(0.58),
+                        color: scheme.onSurface.withValues(alpha: 0.58),
                       ),
                     ),
                   ),
@@ -1069,7 +1069,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                       const SizedBox(height: 5),
                       ClipRRect(borderRadius: BorderRadius.circular(99), child: LinearProgressIndicator(value: c.campaignProgress, minHeight: 8)),
                       const SizedBox(height: 8),
-                      Text('Budget usage: ${_money(c.budgetUsed)} / ${_money(c.budgetTotal)}', style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.7), fontWeight: FontWeight.w600)),
+                      Text('Budget usage: ${_money(c.budgetUsed)} / ${_money(c.budgetTotal)}', style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.7), fontWeight: FontWeight.w600)),
                       const SizedBox(height: 8),
                       Text('Revenue: ${_money(c.revenue)} | Orders: ${c.orders} | Conversion: ${c.conversionRate.toStringAsFixed(1)}%', style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w600, color: _healthColor(_performanceHealth(c.conversionRate)))),
                       Text(improving ? 'Performance is improving' : 'Performance is dropping', style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w700, color: trendColor)),
@@ -1137,7 +1137,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: scheme.onSurface.withOpacity(0.10))),
+      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: scheme.onSurface.withValues(alpha: 0.10))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
         InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -1145,11 +1145,11 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(children: <Widget>[
-              CircleAvatar(backgroundColor: c.avatarColor.withOpacity(0.2), child: Text(_initials(c.name), style: AppThemes.poppins(context, fontWeight: FontWeight.w700, color: c.avatarColor))),
+              CircleAvatar(backgroundColor: c.avatarColor.withValues(alpha: 0.2), child: Text(_initials(c.name), style: AppThemes.poppins(context, fontWeight: FontWeight.w700, color: c.avatarColor))),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
                 Text(c.name, style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
-                Text(c.specialization, style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withOpacity(0.65))),
+                Text(c.specialization, style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.65))),
               ])),
             ]),
           ),
@@ -1161,9 +1161,9 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
         Text('Total orders: ${c.totalOrders}', style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w600)),
         Text('Final conversion rate: ${c.finalConversionRate.toStringAsFixed(1)}%', style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
-        Row(children: List<Widget>.generate(5, (int i) => Icon(i < c.rating ? Icons.star_rounded : Icons.star_border_rounded, size: 18, color: i < c.rating ? const Color(0xFFFBC02D) : scheme.onSurface.withOpacity(0.3)))),
+        Row(children: List<Widget>.generate(5, (int i) => Icon(i < c.rating ? Icons.star_rounded : Icons.star_border_rounded, size: 18, color: i < c.rating ? const Color(0xFFFBC02D) : scheme.onSurface.withValues(alpha: 0.3)))),
         const SizedBox(height: 4),
-        Text(c.review, style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.68))),
+        Text(c.review, style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.68))),
         const SizedBox(height: 8),
         SizedBox(width: double.infinity, child: ElevatedButton(onPressed: () => _openRehireContract(c), child: Text('Rehire', style: AppThemes.poppins(context, fontWeight: FontWeight.w700, color: scheme.onPrimary)))),
       ]),
@@ -1228,7 +1228,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                 decoration: BoxDecoration(
                   color: scheme.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: scheme.onSurface.withOpacity(0.10)),
+                  border: Border.all(color: scheme.onSurface.withValues(alpha: 0.10)),
                 ),
                 child: Row(
                   children: <Widget>[
@@ -1239,7 +1239,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                           duration: const Duration(milliseconds: 220),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(color: _tab == _ContractsTab.active ? scheme.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-                          child: Center(child: Text('Active', style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700, color: _tab == _ContractsTab.active ? scheme.onPrimary : scheme.onSurface.withOpacity(0.68)))),
+                          child: Center(child: Text('Active', style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700, color: _tab == _ContractsTab.active ? scheme.onPrimary : scheme.onSurface.withValues(alpha: 0.68)))),
                         ),
                       ),
                     ),
@@ -1250,7 +1250,7 @@ class _MarketerContractsPageState extends State<MarketerContractsPage> {
                           duration: const Duration(milliseconds: 220),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(color: _tab == _ContractsTab.past ? scheme.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-                          child: Center(child: Text('Past', style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700, color: _tab == _ContractsTab.past ? scheme.onPrimary : scheme.onSurface.withOpacity(0.68)))),
+                          child: Center(child: Text('Past', style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700, color: _tab == _ContractsTab.past ? scheme.onPrimary : scheme.onSurface.withValues(alpha: 0.68)))),
                         ),
                       ),
                     ),

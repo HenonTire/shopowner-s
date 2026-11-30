@@ -27,7 +27,8 @@ class MockEarningsRepository implements EarningsRepository {
         .where((EarningRecord item) {
           final bool matchesStatus =
               query.status == null || item.status == query.status;
-          final bool matchesSearch = query.search.trim().isEmpty ||
+          final bool matchesSearch =
+              query.search.trim().isEmpty ||
               item.role.toLowerCase().contains(query.search.toLowerCase());
           return matchesStatus && matchesSearch;
         })
@@ -36,12 +37,7 @@ class MockEarningsRepository implements EarningsRepository {
     final int end = (start + query.pageSize).clamp(start, all.length);
 
     return EarningsDashboard(
-      summary: const EarningsSummary(
-        totalEarnings: 243820,
-        availableBalance: 72150,
-        pendingEarnings: 18400,
-        withdrawnAmount: 136200,
-      ),
+      summary: _summary,
       history: PaginatedEarnings(
         items: all.sublist(start, end),
         page: query.page,
@@ -77,64 +73,187 @@ class MockEarningsRepository implements EarningsRepository {
     }
   }
 
+  static const EarningsSummary _summary = EarningsSummary(
+    totalEarnings: 318740,
+    availableBalance: 84650,
+    pendingEarnings: 26740,
+    withdrawnAmount: 207350,
+  );
+
   static final List<EarningRecord> _earnings = <EarningRecord>[
     EarningRecord(
-      id: 'earn-1008',
-      date: DateTime(2026, 6, 24),
-      amount: 7728,
+      id: 'earn-1020',
+      date: DateTime(2026, 8, 4),
+      amount: 12680,
       role: 'SHOP_OWNER',
       status: EarningStatus.available,
+      orderId: 'ORD-882104',
+      paymentId: 'PAY-771204',
     ),
     EarningRecord(
-      id: 'earn-1007',
-      date: DateTime(2026, 6, 23),
-      amount: 5704,
+      id: 'earn-1019',
+      date: DateTime(2026, 8, 3),
+      amount: 3460,
+      role: 'MARKETER_COMMISSION',
+      status: EarningStatus.pendingPayout,
+      orderId: 'ORD-881938',
+      paymentId: 'PAY-771042',
+    ),
+    EarningRecord(
+      id: 'earn-1018',
+      date: DateTime(2026, 8, 2),
+      amount: 9180,
+      role: 'SHOP_OWNER',
+      status: EarningStatus.available,
+      orderId: 'ORD-881773',
+      paymentId: 'PAY-770881',
+    ),
+    EarningRecord(
+      id: 'earn-1017',
+      date: DateTime(2026, 7, 31),
+      amount: 6420,
+      role: 'DELIVERY_SHARE',
+      status: EarningStatus.available,
+      orderId: 'ORD-881229',
+      paymentId: 'PAY-770318',
+    ),
+    EarningRecord(
+      id: 'earn-1016',
+      date: DateTime(2026, 7, 29),
+      amount: 18400,
       role: 'SHOP_OWNER',
       status: EarningStatus.pendingPayout,
+      orderId: 'ORD-880902',
+      paymentId: 'PAY-769996',
     ),
     EarningRecord(
-      id: 'earn-1006',
-      date: DateTime(2026, 6, 22),
-      amount: 9752,
-      role: 'SHOP_OWNER',
-      status: EarningStatus.available,
-    ),
-    EarningRecord(
-      id: 'earn-1005',
-      date: DateTime(2026, 6, 20),
-      amount: 3864,
+      id: 'earn-1015',
+      date: DateTime(2026, 7, 27),
+      amount: 7250,
       role: 'SHOP_OWNER',
       status: EarningStatus.paidOut,
+      orderId: 'ORD-880405',
+      paymentId: 'PAY-769472',
+    ),
+    EarningRecord(
+      id: 'earn-1014',
+      date: DateTime(2026, 7, 24),
+      amount: 11890,
+      role: 'BULK_ORDER',
+      status: EarningStatus.available,
+      orderId: 'ORD-879822',
+      paymentId: 'PAY-768884',
+    ),
+    EarningRecord(
+      id: 'earn-1013',
+      date: DateTime(2026, 7, 21),
+      amount: 5280,
+      role: 'MARKETER_COMMISSION',
+      status: EarningStatus.paidOut,
+      orderId: 'ORD-879268',
+      paymentId: 'PAY-768311',
+    ),
+    EarningRecord(
+      id: 'earn-1012',
+      date: DateTime(2026, 7, 18),
+      amount: 21450,
+      role: 'SHOP_OWNER',
+      status: EarningStatus.paidOut,
+      orderId: 'ORD-878744',
+      paymentId: 'PAY-767790',
+    ),
+    EarningRecord(
+      id: 'earn-1011',
+      date: DateTime(2026, 7, 14),
+      amount: 8890,
+      role: 'SHOP_OWNER',
+      status: EarningStatus.available,
+      orderId: 'ORD-878091',
+      paymentId: 'PAY-767122',
+    ),
+    EarningRecord(
+      id: 'earn-1010',
+      date: DateTime(2026, 7, 10),
+      amount: 4070,
+      role: 'DELIVERY_SHARE',
+      status: EarningStatus.paidOut,
+      orderId: 'ORD-877456',
+      paymentId: 'PAY-766480',
+    ),
+    EarningRecord(
+      id: 'earn-1009',
+      date: DateTime(2026, 7, 6),
+      amount: 15300,
+      role: 'SHOP_OWNER',
+      status: EarningStatus.paidOut,
+      orderId: 'ORD-876840',
+      paymentId: 'PAY-765861',
     ),
   ];
 
   static final List<PayoutRecord> _payouts = <PayoutRecord>[
     PayoutRecord(
-      id: 'pay-208',
-      requestDate: DateTime(2026, 6, 24),
-      amount: 17070,
+      id: 'pay-214',
+      requestDate: DateTime(2026, 8, 4),
+      amount: 25000,
+      status: PayoutStatus.requested,
+      payoutMethod: 'TELEBIRR',
+      payoutAccount: '+251 91 *** 4821',
+      providerReference: 'TB-PENDING',
+    ),
+    PayoutRecord(
+      id: 'pay-213',
+      requestDate: DateTime(2026, 7, 30),
+      amount: 36000,
       status: PayoutStatus.processing,
       payoutMethod: 'TELEBIRR',
       payoutAccount: '+251 91 *** 4821',
-      providerReference: 'TB-882104',
+      providerReference: 'TB-884390',
     ),
     PayoutRecord(
-      id: 'pay-207',
-      requestDate: DateTime(2026, 6, 15),
-      amount: 32000,
+      id: 'pay-212',
+      requestDate: DateTime(2026, 7, 22),
+      amount: 42500,
       status: PayoutStatus.completed,
       payoutMethod: 'BANK',
-      payoutAccount: '**** 4388',
-      providerReference: 'BNK-44902',
+      payoutAccount: 'CBE **** 4388',
+      providerReference: 'BNK-45019',
     ),
     PayoutRecord(
-      id: 'pay-206',
-      requestDate: DateTime(2026, 6, 5),
+      id: 'pay-211',
+      requestDate: DateTime(2026, 7, 12),
+      amount: 18000,
+      status: PayoutStatus.failed,
+      payoutMethod: 'BANK',
+      payoutAccount: 'Awash **** 9021',
+      providerReference: 'BNK-44970',
+    ),
+    PayoutRecord(
+      id: 'pay-210',
+      requestDate: DateTime(2026, 7, 3),
+      amount: 31850,
+      status: PayoutStatus.completed,
+      payoutMethod: 'TELEBIRR',
+      payoutAccount: '+251 92 *** 1180',
+      providerReference: 'TB-882844',
+    ),
+    PayoutRecord(
+      id: 'pay-209',
+      requestDate: DateTime(2026, 6, 24),
       amount: 18500,
       status: PayoutStatus.rejected,
       payoutMethod: 'TELEBIRR',
       payoutAccount: '+251 91 *** 1002',
       providerReference: 'TB-881002',
+    ),
+    PayoutRecord(
+      id: 'pay-208',
+      requestDate: DateTime(2026, 6, 15),
+      amount: 29000,
+      status: PayoutStatus.completed,
+      payoutMethod: 'BANK',
+      payoutAccount: 'Dashen **** 6241',
+      providerReference: 'BNK-44888',
     ),
   ];
 }
@@ -184,7 +303,7 @@ class FallbackEarningsRepository implements EarningsRepository {
 
 class BackendEarningsRepository implements EarningsRepository {
   BackendEarningsRepository({String? baseUrl, this.client})
-      : baseUrl = baseUrl ?? ApiConfig.baseUrl;
+    : baseUrl = baseUrl ?? ApiConfig.baseUrl;
 
   final String baseUrl;
   final http.Client? client;
@@ -244,9 +363,13 @@ class BackendEarningsRepository implements EarningsRepository {
       final Map<String, dynamic> data = _decodeResponse(response);
       final Map<String, dynamic> historyJson =
           data['history'] is Map<String, dynamic>
-              ? data['history'] as Map<String, dynamic>
-              : data;
-      return PaginatedPayouts.fromJson(historyJson, page: page, pageSize: pageSize);
+          ? data['history'] as Map<String, dynamic>
+          : data;
+      return PaginatedPayouts.fromJson(
+        historyJson,
+        page: page,
+        pageSize: pageSize,
+      );
     } finally {
       if (client == null) {
         activeClient.close();

@@ -74,7 +74,7 @@ class _TutorialCarouselState extends State<TutorialCarousel> {
                   duration: const Duration(milliseconds: 280),
                   height: 4,
                   decoration: BoxDecoration(
-                    color: done ? scheme.primary : scheme.outlineVariant.withOpacity(0.5),
+                    color: done ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -150,7 +150,7 @@ class _SlideView extends StatelessWidget {
               Container(
                 width: 104,
                 height: 104,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: scheme.primary.withOpacity(0.08)),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: scheme.primary.withValues(alpha: 0.08)),
               ),
               Container(
                 width: 78,
@@ -160,10 +160,10 @@ class _SlideView extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: <Color>[scheme.primary, scheme.primary.withOpacity(0.75)],
+                    colors: <Color>[scheme.primary, scheme.primary.withValues(alpha: 0.75)],
                   ),
                   boxShadow: <BoxShadow>[
-                    BoxShadow(color: scheme.primary.withOpacity(0.25), blurRadius: 18, offset: const Offset(0, 8)),
+                    BoxShadow(color: scheme.primary.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8)),
                   ],
                 ),
                 child: Icon(slide.icon, size: 34, color: scheme.onPrimary),

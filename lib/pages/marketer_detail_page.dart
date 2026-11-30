@@ -139,7 +139,7 @@ class _MarketerDetailPageState extends State<MarketerDetailPage> {
                 decoration: BoxDecoration(
                   color: scheme.surface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: scheme.onSurface.withOpacity(0.10)),
+                  border: Border.all(color: scheme.onSurface.withValues(alpha: 0.10)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,7 +149,7 @@ class _MarketerDetailPageState extends State<MarketerDetailPage> {
                       children: <Widget>[
                         CircleAvatar(
                           radius: 28,
-                          backgroundColor: widget.avatarColor.withOpacity(0.18),
+                          backgroundColor: widget.avatarColor.withValues(alpha: 0.18),
                           child: Text(
                             _initials(widget.name),
                             style: AppThemes.poppins(
@@ -172,13 +172,13 @@ class _MarketerDetailPageState extends State<MarketerDetailPage> {
                               const SizedBox(height: 2),
                               Text(
                                 widget.specialization,
-                                style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withOpacity(0.68)),
+                                style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.68)),
                               ),
                               const SizedBox(height: 7),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(
-                                  color: scheme.primary.withOpacity(0.1),
+                                  color: scheme.primary.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
@@ -199,7 +199,7 @@ class _MarketerDetailPageState extends State<MarketerDetailPage> {
                     const SizedBox(height: 12),
                     Text(
                       widget.tagline,
-                      style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withOpacity(0.72), height: 1.35),
+                      style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.72), height: 1.35),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -254,7 +254,7 @@ class _MarketerDetailPageState extends State<MarketerDetailPage> {
                 decoration: BoxDecoration(
                   color: scheme.surface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: scheme.onSurface.withOpacity(0.08)),
+                  border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -266,7 +266,7 @@ class _MarketerDetailPageState extends State<MarketerDetailPage> {
                     const SizedBox(height: 8),
                     Text(
                       '1. Review profile and expected outcomes\n2. Hire with contract terms and timeline\n3. Use chat for day-to-day campaign updates',
-                      style: AppThemes.poppins(context, fontSize: 11, height: 1.45, color: scheme.onSurface.withOpacity(0.7)),
+                      style: AppThemes.poppins(context, fontSize: 11, height: 1.45, color: scheme.onSurface.withValues(alpha: 0.7)),
                     ),
                   ],
                 ),
@@ -316,7 +316,7 @@ class _StatTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: scheme.onSurface.withOpacity(0.03),
+        color: scheme.onSurface.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -324,11 +324,11 @@ class _StatTile extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(icon, size: 14, color: scheme.onSurface.withOpacity(0.58)),
+              Icon(icon, size: 14, color: scheme.onSurface.withValues(alpha: 0.58)),
               const SizedBox(width: 4),
               Text(
                 label,
-                style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withOpacity(0.62), fontWeight: FontWeight.w600),
+                style: AppThemes.poppins(context, fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.62), fontWeight: FontWeight.w600),
               ),
             ],
           ),

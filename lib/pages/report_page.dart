@@ -316,9 +316,9 @@ class _ReportPageState extends ConsumerState<ReportPage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.06),
+        color: scheme.primary.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
       ),
       child: Row(
         children: <Widget>[
@@ -335,7 +335,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
                   style: AppThemes.poppins(
                     context,
                     fontSize: 10,
-                    color: scheme.onSurface.withOpacity(0.66),
+                    color: scheme.onSurface.withValues(alpha: 0.66),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -364,9 +364,9 @@ class _ReportPageState extends ConsumerState<ReportPage> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.06),
+        color: scheme.primary.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
       ),
       child: child,
     );
@@ -443,7 +443,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
                     context,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: selected ? scheme.onPrimary : scheme.onSurface.withOpacity(0.75),
+                    color: selected ? scheme.onPrimary : scheme.onSurface.withValues(alpha: 0.75),
                   ),
                 ),
               ),
@@ -461,7 +461,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
               },
               selectedColor: scheme.primary,
               backgroundColor: scheme.surface,
-              side: BorderSide(color: scheme.primary.withOpacity(0.24)),
+              side: BorderSide(color: scheme.primary.withValues(alpha: 0.24)),
             ),
           ),
         );
@@ -476,7 +476,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -484,7 +484,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
           headingRowHeight: 42,
           dataRowMinHeight: 46,
           dataRowMaxHeight: 56,
-          headingRowColor: WidgetStatePropertyAll(scheme.primary.withOpacity(0.08)),
+          headingRowColor: WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.08)),
           columns: <DataColumn>[
             DataColumn(
               label: Text(
@@ -738,7 +738,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
                                     builder: (BuildContext innerContext) {
                                       return Container(
                                         decoration: BoxDecoration(
-                                          color: scheme.primary.withOpacity(0.08),
+                                          color: scheme.primary.withValues(alpha: 0.08),
                                           borderRadius: BorderRadius.circular(12),
                                         ),
                                         child: IconButton(
@@ -756,7 +756,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
                                 style: AppThemes.poppins(
                                   context,
                                   fontSize: 13,
-                                  color: scheme.onSurface.withOpacity(0.7),
+                                  color: scheme.onSurface.withValues(alpha: 0.7),
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -810,7 +810,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
                                       style: AppThemes.poppins(
                                         context,
                                         fontSize: 10,
-                                        color: scheme.onSurface.withOpacity(0.65),
+                                        color: scheme.onSurface.withValues(alpha: 0.65),
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),

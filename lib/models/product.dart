@@ -83,6 +83,7 @@ class Product {
     this.media = const <ProductMedia>[],
     this.averageRating,
     this.reviewsCount = 0,
+    this.supplierId,
   });
 
   final String id;
@@ -102,8 +103,13 @@ class Product {
   final List<ProductMedia> media;
   final double? averageRating;
   final int reviewsCount;
+  final String? supplierId;             // ← ADD THIS FIELD
+
+  bool get isImported => supplierId != null && supplierId!.isNotEmpty;  
+  
 
   factory Product.fromJson(Map<String, dynamic> json) {
+    
     // Parse media
     final dynamic mediaRaw = json['media'];
     final List<ProductMedia> mediaList = mediaRaw is List
@@ -179,6 +185,7 @@ class Product {
       media: mediaList,
       averageRating: double.tryParse(json['average_rating']?.toString() ?? ''),
       reviewsCount: int.tryParse(json['reviews_count']?.toString() ?? '') ?? 0,
+      supplierId: json['supplier']?.toString(),   // ← ADD THIS LINE
     );
   }
 

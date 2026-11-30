@@ -72,9 +72,9 @@ class InventoryPage extends ConsumerWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.06),
+        color: scheme.primary.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary.withOpacity(0.14)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
       ),
       child: Row(
         children: [
@@ -91,7 +91,7 @@ class InventoryPage extends ConsumerWidget {
                   style: AppThemes.poppins(
                     context,
                     fontSize: 10,
-                    color: scheme.onSurface.withOpacity(0.66),
+                    color: scheme.onSurface.withValues(alpha: 0.66),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -133,9 +133,9 @@ class InventoryPage extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: scheme.primary.withOpacity(0.06),
+            color: scheme.primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.primary.withOpacity(0.14)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,7 +151,7 @@ class InventoryPage extends ConsumerWidget {
                       fit: BoxFit.cover,
                       errorBuilder: (BuildContext context, Object error, StackTrace? stackTrace) {
                         return Container(
-                          color: scheme.primary.withOpacity(0.08),
+                          color: scheme.primary.withValues(alpha: 0.08),
                           child: Icon(Icons.image_not_supported_outlined, color: scheme.primary),
                         );
                       },
@@ -200,9 +200,9 @@ class InventoryPage extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: stockColor.withOpacity(0.12),
+                      color: stockColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: stockColor.withOpacity(0.34)),
+                      border: Border.all(color: stockColor.withValues(alpha: 0.34)),
                     ),
                     child: Text(
                       stockLabel,
@@ -231,9 +231,9 @@ class InventoryPage extends ConsumerWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: scheme.primary.withOpacity(0.06),
+          color: scheme.primary.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: scheme.primary.withOpacity(0.14)),
+          border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -282,13 +282,13 @@ class InventoryPage extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.primary.withOpacity(0.16)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.16)),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: <Color>[
-                scheme.primary.withOpacity(0.12),
-                scheme.primary.withOpacity(0.04),
+                scheme.primary.withValues(alpha: 0.12),
+                scheme.primary.withValues(alpha: 0.04),
               ],
             ),
           ),
@@ -300,7 +300,7 @@ class InventoryPage extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: scheme.surface,
                   borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: scheme.primary.withOpacity(0.16)),
+                  border: Border.all(color: scheme.primary.withValues(alpha: 0.16)),
                 ),
                 child: Icon(Icons.local_shipping_rounded, color: scheme.primary),
               ),
@@ -322,7 +322,7 @@ class InventoryPage extends ConsumerWidget {
                       style: AppThemes.poppins(
                         context,
                         fontSize: 11,
-                        color: scheme.onSurface.withOpacity(0.68),
+                        color: scheme.onSurface.withValues(alpha: 0.68),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -408,7 +408,7 @@ class InventoryPage extends ConsumerWidget {
                       builder: (BuildContext innerContext) {
                         return Container(
                           decoration: BoxDecoration(
-                            color: scheme.primary.withOpacity(0.08),
+                            color: scheme.primary.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: IconButton(
@@ -426,7 +426,7 @@ class InventoryPage extends ConsumerWidget {
                   style: AppThemes.poppins(
                     context,
                     fontSize: 13,
-                    color: scheme.onSurface.withOpacity(0.7),
+                    color: scheme.onSurface.withValues(alpha: 0.7),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -447,7 +447,7 @@ class InventoryPage extends ConsumerWidget {
                             style: AppThemes.poppins(
                               context,
                               fontSize: 13,
-                              color: scheme.onSurface.withOpacity(0.7),
+                              color: scheme.onSurface.withValues(alpha: 0.7),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -476,9 +476,9 @@ class InventoryPage extends ConsumerWidget {
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
-                              color: scheme.primary.withOpacity(0.06),
+                              color: scheme.primary.withValues(alpha: 0.06),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: scheme.primary.withOpacity(0.14)),
+                              border: Border.all(color: scheme.primary.withValues(alpha: 0.14)),
                             ),
                             child: Text(
                               'Total inventory value: ${_formatCurrency(stockValue)}',

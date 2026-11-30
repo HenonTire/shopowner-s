@@ -195,7 +195,7 @@ class _Hero extends StatelessWidget {
             fontSize: 8,
             fontWeight: FontWeight.w400,
           ).copyWith(
-            color: scheme.onSurface.withOpacity(0.55),
+            color: scheme.onSurface.withValues(alpha: 0.55),
             letterSpacing: 1.4,
           ),
         ),
@@ -217,7 +217,7 @@ class _Hero extends StatelessWidget {
             context,
             fontSize: 10,
             fontWeight: FontWeight.w400,
-          ).copyWith(color: scheme.onSurface.withOpacity(0.65), height: 1.5),
+          ).copyWith(color: scheme.onSurface.withValues(alpha: 0.65), height: 1.5),
         ),
         SizedBox(height: 36)
       ],
@@ -255,7 +255,7 @@ class _EcosystemIllustration extends StatelessWidget {
                 size: size,
                 painter: _EcosystemLinesPainter(
                   nodes: _nodes,
-                  color: scheme.primary.withOpacity(0.28),
+                  color: scheme.primary.withValues(alpha: 0.28),
                 ),
               ),
               for (final node in _nodes)
@@ -331,7 +331,7 @@ class _ShopOwnerNode extends StatelessWidget {
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: scheme.primary.withOpacity(0.30),
+                color: scheme.primary.withValues(alpha: 0.30),
                 blurRadius: 24,
                 spreadRadius: 2,
               ),
@@ -346,7 +346,7 @@ class _ShopOwnerNode extends StatelessWidget {
             context,
             fontSize: 11,
             fontWeight: FontWeight.w600,
-          ).copyWith(color: scheme.onSurface.withOpacity(0.7)),
+          ).copyWith(color: scheme.onSurface.withValues(alpha: 0.7)),
         ),
       ],
     );
@@ -369,10 +369,10 @@ class _EcosystemBadge extends StatelessWidget {
           decoration: BoxDecoration(
             color: scheme.surface,
             shape: BoxShape.circle,
-            border: Border.all(color: scheme.primary.withOpacity(0.25)),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
             boxShadow: [
               BoxShadow(
-                color: scheme.shadow.withOpacity(0.06),
+                color: scheme.shadow.withValues(alpha: 0.06),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -387,7 +387,7 @@ class _EcosystemBadge extends StatelessWidget {
             context,
             fontSize: 10,
             fontWeight: FontWeight.w500,
-          ).copyWith(color: scheme.onSurface.withOpacity(0.6)),
+          ).copyWith(color: scheme.onSurface.withValues(alpha: 0.6)),
         ),
       ],
     );
@@ -422,7 +422,7 @@ class _CallToAction extends StatelessWidget {
                 context,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w400,
-              ).copyWith(color: scheme.onSurface.withOpacity(0.6)),
+              ).copyWith(color: scheme.onSurface.withValues(alpha: 0.6)),
               children: [
                 TextSpan(
                   text: 'Sign In',
@@ -473,7 +473,7 @@ class _PressableButtonState extends State<_PressableButton> {
             borderRadius: BorderRadius.circular(14),
             boxShadow: [
               BoxShadow(
-                color: widget.scheme.primary.withOpacity(0.28),
+                color: widget.scheme.primary.withValues(alpha: 0.28),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),

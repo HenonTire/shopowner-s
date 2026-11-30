@@ -131,9 +131,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                   children: <Widget>[
                     Container(
                       decoration: BoxDecoration(
-                        color: scheme.onPrimary.withOpacity(0.03),
+                        color: scheme.onPrimary.withValues(alpha: 0.03),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: scheme.onSurface.withOpacity(0.12), width: 0.6),
+                        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.12), width: 0.6),
                       ),
                       child: IconButton(
                         tooltip: 'Back',
@@ -156,7 +156,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                               context,
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
-                              color: scheme.onSurface.withOpacity(0.55),
+                              color: scheme.onSurface.withValues(alpha: 0.55),
                             ),
                           ),
                         ],

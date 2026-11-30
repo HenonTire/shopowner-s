@@ -253,7 +253,7 @@ class _AddressEditCardState extends State<AddressEditCard> {
                     context,
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
-                    color: scheme.onSurface.withOpacity(0.72),
+                    color: scheme.onSurface.withValues(alpha: 0.72),
                   ),
                 ),
               ],
@@ -698,15 +698,15 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
                       filled: false,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.6), width: 0.7),
+                        borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.7),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.6), width: 0.7),
+                        borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.7),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: scheme.primary.withOpacity(0.65), width: 1.0),
+                        borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.65), width: 1.0),
                       ),
                     ),
                       validator: (String? v) => (v == null || v.isEmpty) ? 'Password is required' : null,
@@ -975,10 +975,10 @@ class _EditCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.onSurface.withOpacity(0.08)),
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withOpacity(0.045),
+            color: Colors.black.withValues(alpha: 0.045),
             blurRadius: 14,
             offset: const Offset(0, 7),
           ),
@@ -994,7 +994,7 @@ class _EditCard extends StatelessWidget {
                 height: 34,
                 width: 34,
                 decoration: BoxDecoration(
-                  color: scheme.primary.withOpacity(0.08),
+                  color: scheme.primary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(icon, color: scheme.primary, size: 19),
@@ -1077,7 +1077,7 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color mutedColor = scheme.onSurface.withOpacity(isDark ? 0.78 : 0.64);
+    final Color mutedColor = scheme.onSurface.withValues(alpha: isDark ? 0.78 : 0.64);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -1093,29 +1093,29 @@ class _Field extends StatelessWidget {
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
-          hintStyle: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.35)),
+          hintStyle: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.35)),
           labelStyle: AppThemes.poppins(
             context,
             fontSize: 11,
             fontWeight: FontWeight.w500,
             color: mutedColor,
           ),
-          prefixIcon: Icon(icon, size: 18, color: scheme.onSurface.withOpacity(0.52)),
+          prefixIcon: Icon(icon, size: 18, color: scheme.onSurface.withValues(alpha: 0.52)),
           suffixIcon: suffixIcon,
           filled: true,
-          fillColor: scheme.onPrimary.withOpacity(0.03),
+          fillColor: scheme.onPrimary.withValues(alpha: 0.03),
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: scheme.onSurface.withOpacity(0.14), width: 0.7),
+            borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: scheme.onSurface.withOpacity(0.14), width: 0.7),
+            borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: scheme.primary.withOpacity(0.40), width: 1),
+            borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.40), width: 1),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
@@ -1155,30 +1155,30 @@ class _DropdownField<T> extends StatelessWidget {
     return DropdownButtonFormField<T>(
       initialValue: value,
       isExpanded: true,
-      icon: Icon(Icons.keyboard_arrow_down_rounded, color: scheme.onSurface.withOpacity(0.52), size: 18),
+      icon: Icon(Icons.keyboard_arrow_down_rounded, color: scheme.onSurface.withValues(alpha: 0.52), size: 18),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: AppThemes.poppins(
           context,
           fontSize: 11,
           fontWeight: FontWeight.w500,
-          color: scheme.onSurface.withOpacity(isDark ? 0.78 : 0.64),
+          color: scheme.onSurface.withValues(alpha: isDark ? 0.78 : 0.64),
         ),
-        prefixIcon: Icon(icon, size: 18, color: scheme.onSurface.withOpacity(0.52)),
+        prefixIcon: Icon(icon, size: 18, color: scheme.onSurface.withValues(alpha: 0.52)),
         filled: true,
-        fillColor: scheme.onPrimary.withOpacity(0.03),
+        fillColor: scheme.onPrimary.withValues(alpha: 0.03),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.onSurface.withOpacity(0.14), width: 0.7),
+          borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.onSurface.withOpacity(0.14), width: 0.7),
+          borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.primary.withOpacity(0.40), width: 1),
+          borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.40), width: 1),
         ),
       ),
       items: items
@@ -1216,7 +1216,7 @@ class _ToggleRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 19, color: scheme.onSurface.withOpacity(0.58)),
+          Icon(icon, size: 19, color: scheme.onSurface.withValues(alpha: 0.58)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1229,7 +1229,7 @@ class _ToggleRow extends StatelessWidget {
                     context,
                     fontSize: 9,
                     fontWeight: FontWeight.w500,
-                    color: scheme.onSurface.withOpacity(0.56),
+                    color: scheme.onSurface.withValues(alpha: 0.56),
                   ),
                 ),
               ],
@@ -1264,7 +1264,7 @@ class _SectionLabel extends StatelessWidget {
           context,
           fontSize: 10,
           fontWeight: FontWeight.w700,
-          color: scheme.onSurface.withOpacity(0.50),
+          color: scheme.onSurface.withValues(alpha: 0.50),
         ),
       ),
     );
@@ -1295,7 +1295,7 @@ class _DangerRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
           child: Row(
             children: <Widget>[
-              Icon(icon, size: 19, color: color.withOpacity(0.80)),
+              Icon(icon, size: 19, color: color.withValues(alpha: 0.80)),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -1303,7 +1303,7 @@ class _DangerRow extends StatelessWidget {
                   style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: color),
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: color.withOpacity(0.40)),
+              Icon(Icons.chevron_right_rounded, color: color.withValues(alpha: 0.40)),
             ],
           ),
         ),

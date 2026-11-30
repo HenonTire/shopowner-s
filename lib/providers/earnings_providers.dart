@@ -1,10 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shop_manager/config/environment.dart';
 import 'package:shop_manager/models/earnings.dart';
 import 'package:shop_manager/services/earnings_repository.dart';
 
 final earningsRepositoryProvider = Provider<EarningsRepository>((
   ProviderRef<EarningsRepository> ref,
 ) {
+  if (Environment.useMockEarnings) {
+    return const MockEarningsRepository();
+  }
+
   return FallbackEarningsRepository(
     primary: BackendEarningsRepository(),
     fallback: const MockEarningsRepository(),

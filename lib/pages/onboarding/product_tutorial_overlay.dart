@@ -68,7 +68,7 @@ class _ImportTutorialDialog extends StatelessWidget {
           color: scheme.surface,
           borderRadius: BorderRadius.circular(28),
           boxShadow: <BoxShadow>[
-            BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 34, offset: const Offset(0, 14)),
+            BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 34, offset: const Offset(0, 14)),
           ],
         ),
         child: TutorialCarousel(

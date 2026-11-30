@@ -56,7 +56,7 @@ class ProfileSectionCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: scheme.outline.withOpacity(.2)),
+        side: BorderSide(color: scheme.outline.withValues(alpha: .2)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -340,7 +340,7 @@ Future<void> _save() async {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1A2A20) : const Color(0xFFE8F5EE),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.primary.withOpacity(0.18)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,7 +354,7 @@ Future<void> _save() async {
                 Container(
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
-                    color: scheme.primary.withOpacity(0.12),
+                    color: scheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Icon(Icons.visibility_outlined,
@@ -374,8 +374,8 @@ Future<void> _save() async {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: _isActive
-                        ? Colors.green.withOpacity(0.15)
-                        : Colors.orange.withOpacity(0.15),
+                        ? Colors.green.withValues(alpha: 0.15)
+                        : Colors.orange.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -417,7 +417,7 @@ Future<void> _save() async {
                 borderRadius: BorderRadius.circular(14),
                 boxShadow: <BoxShadow>[
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
+                    color: Colors.black.withValues(alpha: 0.06),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -438,19 +438,19 @@ Future<void> _save() async {
                         : Container(
                             width: 90,
                             height: 110,
-                            color: scheme.primary.withOpacity(0.07),
+                            color: scheme.primary.withValues(alpha: 0.07),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
                                 Icon(Icons.image_outlined,
-                                    color: scheme.primary.withOpacity(0.35),
+                                    color: scheme.primary.withValues(alpha: 0.35),
                                     size: 26),
                                 const SizedBox(height: 4),
                                 Text(
                                   'No image',
                                   style: AppThemes.poppins(context,
                                       fontSize: 8,
-                                      color: scheme.onSurface.withOpacity(0.35),
+                                      color: scheme.onSurface.withValues(alpha: 0.35),
                                       fontWeight: FontWeight.w500),
                                 ),
                               ],
@@ -474,7 +474,7 @@ Future<void> _save() async {
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: name.isEmpty
-                                    ? scheme.onSurface.withOpacity(0.3)
+                                    ? scheme.onSurface.withValues(alpha: 0.3)
                                     : scheme.onSurface),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -486,7 +486,7 @@ Future<void> _save() async {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: scheme.primary.withOpacity(0.09),
+                              color: scheme.primary.withValues(alpha: 0.09),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -505,7 +505,7 @@ Future<void> _save() async {
                               desc,
                               style: AppThemes.poppins(context,
                                   fontSize: 10,
-                                  color: scheme.onSurface.withOpacity(0.55),
+                                  color: scheme.onSurface.withValues(alpha: 0.55),
                                   fontWeight: FontWeight.w400),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -524,7 +524,7 @@ Future<void> _save() async {
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                     color: price.isEmpty
-                                        ? scheme.onSurface.withOpacity(0.25)
+                                        ? scheme.onSurface.withValues(alpha: 0.25)
                                         : scheme.primary),
                               ),
                               const Spacer(),
@@ -532,7 +532,7 @@ Future<void> _save() async {
                                 'Stock: $_stock',
                                 style: AppThemes.poppins(context,
                                     fontSize: 9,
-                                    color: scheme.onSurface.withOpacity(0.45),
+                                    color: scheme.onSurface.withValues(alpha: 0.45),
                                     fontWeight: FontWeight.w500),
                               ),
                             ],
@@ -553,7 +553,7 @@ Future<void> _save() async {
                                             horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
                                           color:
-                                              scheme.onSurface.withOpacity(0.07),
+                                              scheme.onSurface.withValues(alpha: 0.07),
                                           borderRadius: BorderRadius.circular(5),
                                         ),
                                         child: Text(
@@ -562,7 +562,7 @@ Future<void> _save() async {
                                               fontSize: 8,
                                               fontWeight: FontWeight.w600,
                                               color: scheme.onSurface
-                                                  .withOpacity(0.6)),
+                                                  .withValues(alpha: 0.6)),
                                         ),
                                       ))
                                   .toList(),
@@ -581,7 +581,7 @@ Future<void> _save() async {
                                         style: AppThemes.poppins(context,
                                             fontSize: 8,
                                             color:
-                                                scheme.primary.withOpacity(0.6),
+                                                scheme.primary.withValues(alpha: 0.6),
                                             fontWeight: FontWeight.w500),
                                       ))
                                   .toList(),
@@ -603,13 +603,13 @@ Future<void> _save() async {
               child: Row(
                 children: <Widget>[
                   Icon(Icons.photo_library_outlined,
-                      size: 12, color: scheme.onSurface.withOpacity(0.4)),
+                      size: 12, color: scheme.onSurface.withValues(alpha: 0.4)),
                   const SizedBox(width: 4),
                   Text(
                     '${_mediaEntries.length} images',
                     style: AppThemes.poppins(context,
                         fontSize: 10,
-                        color: scheme.onSurface.withOpacity(0.4),
+                        color: scheme.onSurface.withValues(alpha: 0.4),
                         fontWeight: FontWeight.w500),
                   ),
                 ],
@@ -631,7 +631,7 @@ Future<void> _save() async {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: scheme.primary.withOpacity(0.10),
+              color: scheme.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, size: 16, color: scheme.primary),
@@ -656,7 +656,7 @@ Future<void> _save() async {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.onSurface.withOpacity(0.09)),
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.09)),
       ),
       child: child,
     );
@@ -673,26 +673,26 @@ Future<void> _save() async {
 
     final InputDecorationTheme inputTheme = InputDecorationTheme(
       filled: true,
-      fillColor: scheme.onPrimary.withOpacity(0.04),
+      fillColor: scheme.onPrimary.withValues(alpha: 0.04),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       labelStyle: AppThemes.poppins(context,
           fontSize: 11,
           fontWeight: FontWeight.w500,
-          color: scheme.onSurface.withOpacity(0.64)),
+          color: scheme.onSurface.withValues(alpha: 0.64)),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide:
-            BorderSide(color: scheme.onSurface.withOpacity(0.15), width: 0.8),
+            BorderSide(color: scheme.onSurface.withValues(alpha: 0.15), width: 0.8),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide:
-            BorderSide(color: scheme.onSurface.withOpacity(0.15), width: 0.8),
+            BorderSide(color: scheme.onSurface.withValues(alpha: 0.15), width: 0.8),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide:
-            BorderSide(color: scheme.primary.withOpacity(0.50), width: 1),
+            BorderSide(color: scheme.primary.withValues(alpha: 0.50), width: 1),
       ),
     );
 
@@ -822,7 +822,7 @@ Future<void> _save() async {
                         'Weight and dimensions  optional.',
                         style: AppThemes.poppins(context,
                             fontSize: 10,
-                            color: scheme.onSurface.withOpacity(0.50),
+                            color: scheme.onSurface.withValues(alpha: 0.50),
                             fontWeight: FontWeight.w500),
                       ),
                       SizedBox(height: 10),
@@ -865,7 +865,7 @@ Future<void> _save() async {
                           children: <Widget>[
                             Icon(Icons.check_circle_outline_rounded,
                                 size: 17,
-                                color: scheme.onSurface.withOpacity(0.55)),
+                                color: scheme.onSurface.withValues(alpha: 0.55)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -918,7 +918,7 @@ Future<void> _save() async {
                                         errorBuilder: (_, __, ___) => Container(
                                           width: 72,
                                           height: 72,
-                                          color: scheme.primary.withOpacity(0.08),
+                                          color: scheme.primary.withValues(alpha: 0.08),
                                           child: Icon(Icons.image_outlined,
                                               color: scheme.primary),
                                         ),
@@ -951,7 +951,7 @@ Future<void> _save() async {
                             'Existing images. New images added below will be uploaded too.',
                             style: AppThemes.poppins(context,
                                 fontSize: 9,
-                                color: scheme.onSurface.withOpacity(0.50),
+                                color: scheme.onSurface.withValues(alpha: 0.50),
                                 fontWeight: FontWeight.w500),
                           ),
                           const SizedBox(height: 10),
@@ -962,10 +962,10 @@ Future<void> _save() async {
                             child: Container(
                               height: 90,
                               decoration: BoxDecoration(
-                                color: scheme.primary.withOpacity(0.05),
+                                color: scheme.primary.withValues(alpha: 0.05),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: scheme.primary.withOpacity(0.25),
+                                  color: scheme.primary.withValues(alpha: 0.25),
                                 ),
                               ),
                               child: Center(
@@ -1003,12 +1003,12 @@ Future<void> _save() async {
                                       width: 80,
                                       decoration: BoxDecoration(
                                         color:
-                                            scheme.primary.withOpacity(0.06),
+                                            scheme.primary.withValues(alpha: 0.06),
                                         borderRadius:
                                             BorderRadius.circular(12),
                                         border: Border.all(
                                             color: scheme.primary
-                                                .withOpacity(0.20)),
+                                                .withValues(alpha: 0.20)),
                                       ),
                                       child: Icon(Icons.add_rounded,
                                           color: scheme.primary),
@@ -1030,7 +1030,7 @@ Future<void> _save() async {
                                             color: entry.isPrimary
                                                 ? scheme.primary
                                                 : scheme.onSurface
-                                                    .withOpacity(0.12),
+                                                    .withValues(alpha: 0.12),
                                             width: entry.isPrimary ? 2 : 1,
                                           ),
                                         ),
@@ -1091,7 +1091,7 @@ Future<void> _save() async {
                             'Tap an image to set it as primary. Tap + to add more.',
                             style: AppThemes.poppins(context,
                                 fontSize: 9,
-                                color: scheme.onSurface.withOpacity(0.50),
+                                color: scheme.onSurface.withValues(alpha: 0.50),
                                 fontWeight: FontWeight.w500),
                           ),
                         ],
@@ -1127,7 +1127,7 @@ Future<void> _save() async {
                               'No variants added. Tap "Add" if your product has sizes, colors, etc.',
                               style: AppThemes.poppins(context,
                                   fontSize: 11,
-                                  color: scheme.onSurface.withOpacity(0.50),
+                                  color: scheme.onSurface.withValues(alpha: 0.50),
                                   fontWeight: FontWeight.w500),
                             ),
                           )
@@ -1138,10 +1138,10 @@ Future<void> _save() async {
                               margin: const EdgeInsets.only(bottom: 12),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: scheme.primary.withOpacity(0.04),
+                                color: scheme.primary.withValues(alpha: 0.04),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                    color: scheme.primary.withOpacity(0.12)),
+                                    color: scheme.primary.withValues(alpha: 0.12)),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

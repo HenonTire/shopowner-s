@@ -57,7 +57,7 @@ class ShopOwnerDashboardDrawer extends ConsumerWidget {
 
   static const List<DashboardQuickActionData> _quickActions = <DashboardQuickActionData>[
     DashboardQuickActionData(id: DashboardQuickActionId.addProduct, label: 'Add Product', icon: Icons.add_box_rounded),
-    DashboardQuickActionData(id: DashboardQuickActionId.startCampaign, label: 'Start Campaign', icon: Icons.rocket_launch_rounded),
+
     DashboardQuickActionData(id: DashboardQuickActionId.addSupplier, label: 'Add Supplier', icon: Icons.storefront_rounded),
   ];
 
@@ -82,13 +82,13 @@ class ShopOwnerDashboardDrawer extends ConsumerWidget {
             child: Container(
               decoration: BoxDecoration(
                 color: scheme.surface,
-                border: Border.all(color: scheme.primary.withOpacity(0.12)),
+                border: Border.all(color: scheme.primary.withValues(alpha: 0.12)),
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: <Color>[
                     Color.alphaBlend(
-                      scheme.primary.withOpacity(isDark ? 0.08 : 0.05),
+                      scheme.primary.withValues(alpha: isDark ? 0.08 : 0.05),
                       scheme.surface,
                     ),
                     scheme.surface,
@@ -160,7 +160,7 @@ class ShopOwnerDashboardDrawer extends ConsumerWidget {
                               Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 child: Divider(
-                                  color: scheme.primary.withOpacity(0.15),
+                                  color: scheme.primary.withValues(alpha: 0.15),
                                   height: 1,
                                 ),
                               ),
@@ -204,13 +204,13 @@ class _HeaderCard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: scheme.primary.withOpacity(0.15)),
+          border: Border.all(color: scheme.primary.withValues(alpha: 0.15)),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: <Color>[
-              scheme.primary.withOpacity(0.14),
-              scheme.primary.withOpacity(0.04),
+              scheme.primary.withValues(alpha: 0.14),
+              scheme.primary.withValues(alpha: 0.04),
             ],
           ),
         ),
@@ -220,7 +220,7 @@ class _HeaderCard extends StatelessWidget {
               children: <Widget>[
                 CircleAvatar(
                   radius: 22,
-                  backgroundColor: scheme.primary.withOpacity(0.16),
+                  backgroundColor: scheme.primary.withValues(alpha: 0.16),
                   child: Icon(Icons.store_rounded, color: scheme.primary, size: 22),
                 ),
                 const SizedBox(width: 10),
@@ -245,7 +245,7 @@ class _HeaderCard extends StatelessWidget {
                           context,
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: scheme.onSurface.withOpacity(0.75),
+                          color: scheme.onSurface.withValues(alpha: 0.75),
                         ),
                       ),
                     ],
@@ -296,9 +296,9 @@ class _MiniBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.14),
+        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withOpacity(0.28)),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -342,9 +342,9 @@ class _SectionCard extends StatelessWidget {
       curve: Curves.easeOutCubic,
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(isExpanded ? 0.06 : 0.03),
+        color: scheme.primary.withValues(alpha: isExpanded ? 0.06 : 0.03),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.primary.withOpacity(0.12)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.12)),
       ),
       child: Column(
         children: <Widget>[
@@ -424,10 +424,10 @@ class _MenuItemTile extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? accent.withOpacity(0.14) : scheme.surface.withOpacity(0.45),
+            color: isSelected ? accent.withValues(alpha: 0.14) : scheme.surface.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? accent.withOpacity(0.3) : scheme.primary.withOpacity(0.08),
+              color: isSelected ? accent.withValues(alpha: 0.3) : scheme.primary.withValues(alpha: 0.08),
             ),
           ),
           child: Row(
@@ -504,13 +504,13 @@ class _QuickActionsSection extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.primary.withOpacity(0.16)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.16)),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: <Color>[
-            scheme.primary.withOpacity(0.1),
-            scheme.primary.withOpacity(0.04),
+            scheme.primary.withValues(alpha: 0.1),
+            scheme.primary.withValues(alpha: 0.04),
           ],
         ),
       ),
@@ -546,9 +546,9 @@ class _QuickActionsSection extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: scheme.surface.withOpacity(0.8),
+                      color: scheme.surface.withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: scheme.primary.withOpacity(0.18)),
+                      border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
                     ),
                     child: Row(
                       children: <Widget>[

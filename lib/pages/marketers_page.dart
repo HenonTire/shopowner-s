@@ -117,7 +117,7 @@ class MarketersPage extends ConsumerWidget {
                             },
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              side: BorderSide(color: scheme.onSurface.withOpacity(0.18), width: 0.8),
+                              side: BorderSide(color: scheme.onSurface.withValues(alpha: 0.18), width: 0.8),
                             ),
                             child: Text(
                               'Your Contracts',
@@ -134,10 +134,10 @@ class MarketersPage extends ConsumerWidget {
                             children: <Widget>[
                               Container(
                                 decoration: BoxDecoration(
-                                  color: scheme.onPrimary.withOpacity(0.03),
+                                  color: scheme.onPrimary.withValues(alpha: 0.03),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: scheme.onSurface.withOpacity(0.12),
+                                    color: scheme.onSurface.withValues(alpha: 0.12),
                                     width: 0.6,
                                   ),
                                 ),
@@ -186,33 +186,33 @@ class MarketersPage extends ConsumerWidget {
                             child: TextField(
                               readOnly: true,
                               decoration: InputDecoration(
-                                fillColor: scheme.onPrimary.withOpacity(0.03),
+                                fillColor: scheme.onPrimary.withValues(alpha: 0.03),
                                 hintText: 'Search marketers',
                                 hintStyle: AppThemes.poppins(
                                   context,
                                   fontSize: 12,
-                                  color: scheme.primary.withOpacity(0.5),
+                                  color: scheme.primary.withValues(alpha: 0.5),
                                 ),
                                 prefixIcon: const Icon(Icons.search_rounded),
                                 filled: true,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide(
-                                    color: scheme.onSurface.withOpacity(0.12),
+                                    color: scheme.onSurface.withValues(alpha: 0.12),
                                     width: 0.6,
                                   ),
                                 ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide(
-                                    color: scheme.onSurface.withOpacity(0.12),
+                                    color: scheme.onSurface.withValues(alpha: 0.12),
                                     width: 0.6,
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide(
-                                    color: scheme.onSurface.withOpacity(0.2),
+                                    color: scheme.onSurface.withValues(alpha: 0.2),
                                     width: 0.8,
                                   ),
                                 ),
@@ -230,10 +230,10 @@ class MarketersPage extends ConsumerWidget {
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: scheme.onSurface.withOpacity(0.12)),
+                                  border: Border.all(color: scheme.onSurface.withValues(alpha: 0.12)),
                                   boxShadow: <BoxShadow>[
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.05),
+                                      color: Colors.black.withValues(alpha: 0.05),
                                       blurRadius: 10,
                                       offset: const Offset(0, 4),
                                     ),
@@ -356,7 +356,7 @@ class _SectionTitle extends StatelessWidget {
           style: AppThemes.poppins(
             context,
             fontSize: 12,
-            color: scheme.onSurface.withOpacity(0.62),
+            color: scheme.onSurface.withValues(alpha: 0.62),
           ),
         ),
       ],
@@ -386,10 +386,10 @@ class _TopPerformerCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: scheme.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: scheme.onSurface.withOpacity(0.08)),
+          border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
+              color: Colors.black.withValues(alpha: 0.06),
               blurRadius: 14,
               offset: const Offset(0, 8),
             ),
@@ -424,7 +424,7 @@ class _TopPerformerCard extends StatelessWidget {
               style: AppThemes.poppins(
                 context,
                 fontSize: 12,
-                color: scheme.onSurface.withOpacity(0.65),
+                color: scheme.onSurface.withValues(alpha: 0.65),
               ),
             ),
             const SizedBox(height: 10),
@@ -459,7 +459,7 @@ class _TopPerformerCard extends StatelessWidget {
               style: AppThemes.poppins(
                 context,
                 fontSize: 11,
-                color: scheme.onSurface.withOpacity(0.56),
+                color: scheme.onSurface.withValues(alpha: 0.56),
               ),
             ),
           ],
@@ -492,10 +492,10 @@ class _AllMarketerCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.onSurface.withOpacity(0.08)),
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 14,
             offset: const Offset(0, 7),
           ),
@@ -526,7 +526,7 @@ class _AllMarketerCard extends StatelessWidget {
                       style: AppThemes.poppins(
                         context,
                         fontSize: 12,
-                        color: scheme.onSurface.withOpacity(0.62),
+                        color: scheme.onSurface.withValues(alpha: 0.62),
                         height: 1.3,
                       ),
                     ),
@@ -589,9 +589,9 @@ class _AllMarketerCard extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onViewProfile,
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: scheme.onPrimary.withOpacity(0.03),
+                    backgroundColor: scheme.onPrimary.withValues(alpha: 0.03),
                     side: BorderSide(
-                      color: scheme.onSurface.withOpacity(0.12),
+                      color: scheme.onSurface.withValues(alpha: 0.12),
                       width: 0.6,
                     ),
                     shape: RoundedRectangleBorder(
@@ -616,7 +616,7 @@ class _AllMarketerCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     backgroundColor: scheme.onPrimary,
                     side: BorderSide(
-                      color: scheme.onSurface.withOpacity(0.16),
+                      color: scheme.onSurface.withValues(alpha: 0.16),
                       width: 0.6,
                     ),
                     shape: RoundedRectangleBorder(
@@ -661,7 +661,7 @@ class _MetricBlock extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
-        color: scheme.onSurface.withOpacity(0.03),
+        color: scheme.onSurface.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -684,7 +684,7 @@ class _MetricBlock extends StatelessWidget {
             style: AppThemes.poppins(
               context,
               fontSize: 10,
-              color: scheme.onSurface.withOpacity(0.56),
+              color: scheme.onSurface.withValues(alpha: 0.56),
             ),
           ),
         ],
@@ -703,7 +703,7 @@ class _PerformanceBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B8F4D).withOpacity(0.15),
+        color: const Color(0xFF1B8F4D).withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -732,7 +732,7 @@ class _AvatarChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return CircleAvatar(
       radius: radius,
-      backgroundColor: marketer.avatarColor.withOpacity(0.18),
+      backgroundColor: marketer.avatarColor.withValues(alpha: 0.18),
       child: Text(
         marketer.initials,
         style: AppThemes.poppins(

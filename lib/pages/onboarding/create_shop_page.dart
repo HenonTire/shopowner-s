@@ -260,7 +260,7 @@ class _CreateShopPageState extends State<CreateShopPage> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1A2A20) : const Color(0xFFE8F5EE),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.primary.withOpacity(0.18)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
       ),
       child: Row(
         children: <Widget>[
@@ -270,10 +270,10 @@ class _CreateShopPageState extends State<CreateShopPage> {
               Container(
                 width: 46,
                 height: 46,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: primary.withOpacity(0.15)),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: primary.withValues(alpha: 0.15)),
                 child: _logoBytes != null
                     ? ClipOval(child: Image.memory(_logoBytes!, fit: BoxFit.cover))
-                    : Icon(Icons.storefront_outlined, color: primary.withOpacity(0.6), size: 22),
+                    : Icon(Icons.storefront_outlined, color: primary.withValues(alpha: 0.6), size: 22),
               ),
               Positioned(
                 bottom: -2,
@@ -294,7 +294,7 @@ class _CreateShopPageState extends State<CreateShopPage> {
                 Text(
                   name.isEmpty ? 'Your shop name…' : name,
                   style: AppThemes.poppins(context,
-                      fontSize: 14, fontWeight: FontWeight.w700, color: name.isEmpty ? scheme.onSurface.withOpacity(0.35) : scheme.onSurface),
+                      fontSize: 14, fontWeight: FontWeight.w700, color: name.isEmpty ? scheme.onSurface.withValues(alpha: 0.35) : scheme.onSurface),
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
@@ -313,18 +313,18 @@ class _CreateShopPageState extends State<CreateShopPage> {
   InputDecoration _fieldDecoration(ColorScheme scheme, {required String label, String? hint, IconData? icon}) {
     final OutlineInputBorder border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.6), width: 0.7),
+      borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.7),
     );
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      hintStyle: TextStyle(color: scheme.onSurfaceVariant.withOpacity(0.5), fontSize: 13),
+      hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.5), fontSize: 13),
       prefixIcon: icon != null ? Icon(icon, size: 20, color: scheme.primary) : null,
       filled: true,
-      fillColor: scheme.surfaceContainerHighest.withOpacity(0.30),
+      fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.30),
       border: border,
       enabledBorder: border,
-      focusedBorder: border.copyWith(borderSide: BorderSide(color: scheme.primary.withOpacity(0.65), width: 1.0)),
+      focusedBorder: border.copyWith(borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.65), width: 1.0)),
       contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
     );
   }
@@ -364,7 +364,7 @@ class _CreateShopPageState extends State<CreateShopPage> {
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: scheme.errorContainer.withOpacity(0.6), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: scheme.errorContainer.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(12)),
                 child: Row(
                   children: <Widget>[
                     Icon(Icons.error_outline_rounded, color: scheme.error, size: 18),
@@ -418,10 +418,10 @@ class _CreateShopPageState extends State<CreateShopPage> {
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: selected ? scheme.primary.withOpacity(0.08) : scheme.surface,
+                    color: selected ? scheme.primary.withValues(alpha: 0.08) : scheme.surface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: selected ? scheme.primary : scheme.outlineVariant.withOpacity(0.6),
+                      color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.6),
                       width: selected ? 1.4 : 0.8,
                     ),
                   ),
@@ -445,10 +445,10 @@ class _CreateShopPageState extends State<CreateShopPage> {
                                 const SizedBox(width: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                  decoration: BoxDecoration(color: scheme.onSurface.withOpacity(0.07), borderRadius: BorderRadius.circular(4)),
+                                  decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(4)),
                                   child: Text('v${t.version}',
                                       style: AppThemes.poppins(context,
-                                          fontSize: 8, color: scheme.onSurface.withOpacity(0.45), fontWeight: FontWeight.w500)),
+                                          fontSize: 8, color: scheme.onSurface.withValues(alpha: 0.45), fontWeight: FontWeight.w500)),
                                 ),
                               ],
                             ),
@@ -456,7 +456,7 @@ class _CreateShopPageState extends State<CreateShopPage> {
                               const SizedBox(height: 2),
                               Text(t.description,
                                   style: AppThemes.poppins(context,
-                                      fontSize: 10, color: scheme.onSurface.withOpacity(0.55), fontWeight: FontWeight.w400)),
+                                      fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.55), fontWeight: FontWeight.w400)),
                             ],
                           ],
                         ),
@@ -476,8 +476,8 @@ class _CreateShopPageState extends State<CreateShopPage> {
     return Container(
       width: 40,
       height: 40,
-      decoration: BoxDecoration(color: scheme.primary.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
-      child: Icon(Icons.web_outlined, color: scheme.primary.withOpacity(0.6), size: 20),
+      decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+      child: Icon(Icons.web_outlined, color: scheme.primary.withValues(alpha: 0.6), size: 20),
     );
   }
 
@@ -496,11 +496,11 @@ class _CreateShopPageState extends State<CreateShopPage> {
               Container(
                 width: 64,
                 height: 64,
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: scheme.outlineVariant.withOpacity(0.6))),
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6))),
                 child: ClipOval(
                   child: _logoBytes != null
                       ? Image.memory(_logoBytes!, fit: BoxFit.cover)
-                      : Icon(Icons.storefront_outlined, color: scheme.onSurface.withOpacity(0.3), size: 28),
+                      : Icon(Icons.storefront_outlined, color: scheme.onSurface.withValues(alpha: 0.3), size: 28),
                 ),
               ),
               const SizedBox(width: 14),
@@ -523,9 +523,9 @@ class _CreateShopPageState extends State<CreateShopPage> {
               height: 100,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: scheme.primary.withOpacity(0.05),
+                color: scheme.primary.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: scheme.primary.withOpacity(0.20)),
+                border: Border.all(color: scheme.primary.withValues(alpha: 0.20)),
               ),
               clipBehavior: Clip.antiAlias,
               child: _bannerBytes != null
@@ -618,8 +618,8 @@ class _CreateShopPageState extends State<CreateShopPage> {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: <BoxShadow>[BoxShadow(color: scheme.primary.withOpacity(0.06), blurRadius: 20, offset: const Offset(0, 6))],
-        border: Border.all(color: scheme.outlineVariant.withOpacity(0.35)),
+        boxShadow: <BoxShadow>[BoxShadow(color: scheme.primary.withValues(alpha: 0.06), blurRadius: 20, offset: const Offset(0, 6))],
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,7 +628,7 @@ class _CreateShopPageState extends State<CreateShopPage> {
             children: <Widget>[
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: scheme.primary.withOpacity(0.10), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
                 child: Icon(icon, color: scheme.primary, size: 20),
               ),
               const SizedBox(width: 12),
@@ -639,7 +639,7 @@ class _CreateShopPageState extends State<CreateShopPage> {
                     Text(title, style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
                     Text(subtitle,
-                        style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withOpacity(0.55), fontWeight: FontWeight.w500)),
+                        style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.55), fontWeight: FontWeight.w500)),
                   ],
                 ),
               ),
@@ -684,7 +684,7 @@ class _CreateShopPageState extends State<CreateShopPage> {
                         duration: const Duration(milliseconds: 260),
                         height: 5,
                         decoration: BoxDecoration(
-                          color: (done || active) ? scheme.primary : scheme.onSurface.withOpacity(0.12),
+                          color: (done || active) ? scheme.primary : scheme.onSurface.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(999),
                         ),
                       ),
@@ -694,7 +694,7 @@ class _CreateShopPageState extends State<CreateShopPage> {
                         style: AppThemes.poppins(context,
                             fontSize: 10,
                             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                            color: active ? scheme.primary : scheme.onSurface.withOpacity(0.45)),
+                            color: active ? scheme.primary : scheme.onSurface.withValues(alpha: 0.45)),
                       ),
                     ],
                   ),
@@ -714,7 +714,7 @@ class _CreateShopPageState extends State<CreateShopPage> {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       decoration: BoxDecoration(
         color: scheme.surface,
-        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 12, offset: const Offset(0, -4))],
+        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, -4))],
       ),
       child: SafeArea(
         top: false,

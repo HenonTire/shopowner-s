@@ -13,12 +13,12 @@ dependencies:
   flutter_riverpod: ^2.6.1
   image_picker: ^1.2.0
   http: ^1.6.0
-  dio: ^6.0.0
+  dio: ^5.11.0
   cookie_jar: ^3.0.1
   dio_cookie_manager: ^2.0.0
   flutter_secure_storage: ^8.0.0
   path_provider: ^2.0.15
-  jwt_decoder: ^2.1.0
+  jwt_decoder: ^2.0.1
   url_launcher: ^6.3.0
   pdf: ^3.11.3
   printing: ^5.13.4

@@ -260,7 +260,7 @@ void _snack(String msg, {bool error = false}) {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1A2A20) : const Color(0xFFE8F5EE),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.primary.withOpacity(0.18)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,7 +274,7 @@ void _snack(String msg, {bool error = false}) {
                 Container(
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
-                    color: scheme.primary.withOpacity(0.12),
+                    color: scheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Icon(Icons.storefront_outlined,
@@ -292,7 +292,7 @@ void _snack(String msg, {bool error = false}) {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: primary.withOpacity(0.12),
+                      color: primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(selectedTheme.name,
@@ -314,7 +314,7 @@ void _snack(String msg, {bool error = false}) {
                 borderRadius: BorderRadius.circular(14),
                 boxShadow: <BoxShadow>[
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.07),
+                    color: Colors.black.withValues(alpha: 0.07),
                     blurRadius: 14,
                     offset: const Offset(0, 4),
                   ),
@@ -333,7 +333,7 @@ Stack(
     Container(
       height: 80,
       width: double.infinity,
-      color: primary.withOpacity(0.15),
+      color: primary.withValues(alpha: 0.15),
       child: _bannerBytes != null
           ? Image.memory(_bannerBytes!,
               fit: BoxFit.cover,
@@ -361,7 +361,7 @@ Stack(
           border: Border.all(color: scheme.surface, width: 3),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: Colors.black.withOpacity(0.12),
+              color: Colors.black.withValues(alpha: 0.12),
               blurRadius: 6,
             ),
           ],
@@ -397,7 +397,7 @@ Stack(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                               color: name.isEmpty
-                                  ? scheme.onSurface.withOpacity(0.28)
+                                  ? scheme.onSurface.withValues(alpha: 0.28)
                                   : scheme.onSurface),
                         ),
                         if (domain.isNotEmpty) ...<Widget>[
@@ -406,12 +406,12 @@ Stack(
                             children: <Widget>[
                               Icon(Icons.link_rounded,
                                   size: 11,
-                                  color: primary.withOpacity(0.7)),
+                                  color: primary.withValues(alpha: 0.7)),
                               const SizedBox(width: 3),
                               Text(domain,
                                   style: AppThemes.poppins(context,
                                       fontSize: 10,
-                                      color: primary.withOpacity(0.7),
+                                      color: primary.withValues(alpha: 0.7),
                                       fontWeight: FontWeight.w500)),
                             ],
                           ),
@@ -421,7 +421,7 @@ Stack(
                           Text(_descCtrl.text.trim(),
                               style: AppThemes.poppins(context,
                                   fontSize: 10,
-                                  color: scheme.onSurface.withOpacity(0.55),
+                                  color: scheme.onSurface.withValues(alpha: 0.55),
                                   fontWeight: FontWeight.w400),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis),
@@ -440,13 +440,13 @@ Stack(
                                   : _fontFamilyCtrl.text.trim(),
                               style: AppThemes.poppins(context,
                                   fontSize: 9,
-                                  color: scheme.onSurface.withOpacity(0.4),
+                                  color: scheme.onSurface.withValues(alpha: 0.4),
                                   fontWeight: FontWeight.w500),
                             ),
                             const SizedBox(width: 4),
                             Icon(Icons.text_fields_rounded,
                                 size: 12,
-                                color: scheme.onSurface.withOpacity(0.35)),
+                                color: scheme.onSurface.withValues(alpha: 0.35)),
                           ],
                         ),
                       ],
@@ -463,12 +463,12 @@ Stack(
 
   Widget _bannerPlaceholder(Color primary) => Center(
         child: Icon(Icons.panorama_outlined,
-            color: primary.withOpacity(0.25), size: 32),
+            color: primary.withValues(alpha: 0.25), size: 32),
       );
 
   Widget _logoPlaceholder(Color primary) => Center(
         child: Icon(Icons.storefront_outlined,
-            color: primary.withOpacity(0.5), size: 22),
+            color: primary.withValues(alpha: 0.5), size: 22),
       );
 
   Widget _swatch(Color color, String label, {bool bordered = false}) {
@@ -483,7 +483,7 @@ Stack(
             color: color,
             shape: BoxShape.circle,
             border: bordered
-                ? Border.all(color: scheme.onSurface.withOpacity(0.2))
+                ? Border.all(color: scheme.onSurface.withValues(alpha: 0.2))
                 : null,
           ),
         ),
@@ -491,7 +491,7 @@ Stack(
         Text(label,
             style: AppThemes.poppins(context,
                 fontSize: 9,
-                color: scheme.onSurface.withOpacity(0.45),
+                color: scheme.onSurface.withValues(alpha: 0.45),
                 fontWeight: FontWeight.w500)),
       ],
     );
@@ -508,7 +508,7 @@ Stack(
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: scheme.primary.withOpacity(0.10),
+              color: scheme.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, size: 16, color: scheme.primary),
@@ -531,7 +531,7 @@ Stack(
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.onSurface.withOpacity(0.09)),
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.09)),
       ),
       child: child,
     );
@@ -570,9 +570,9 @@ Stack(
                   hintText: 'myshop.shikela.com',
                   hintStyle: TextStyle(
                       fontSize: 11,
-                      color: scheme.onSurface.withOpacity(0.35)),
+                      color: scheme.onSurface.withValues(alpha: 0.35)),
                   prefixIcon: Icon(Icons.link_rounded,
-                      size: 17, color: scheme.onSurface.withOpacity(0.45)),
+                      size: 17, color: scheme.onSurface.withValues(alpha: 0.45)),
                 ),
               ),
             ],
@@ -605,13 +605,13 @@ Stack(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: selected
-                          ? scheme.primary.withOpacity(0.08)
+                          ? scheme.primary.withValues(alpha: 0.08)
                           : scheme.surface,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: selected
                             ? scheme.primary
-                            : scheme.onSurface.withOpacity(0.12),
+                            : scheme.onSurface.withValues(alpha: 0.12),
                         width: selected ? 1.5 : 1,
                       ),
                     ),
@@ -622,11 +622,11 @@ Stack(
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: scheme.primary.withOpacity(0.12),
+                            color: scheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(Icons.web_outlined,
-                              color: scheme.primary.withOpacity(0.6),
+                              color: scheme.primary.withValues(alpha: 0.6),
                               size: 20),
                         ),
                         const SizedBox(width: 12),
@@ -646,14 +646,14 @@ Stack(
                                         horizontal: 5, vertical: 1),
                                     decoration: BoxDecoration(
                                       color:
-                                          scheme.onSurface.withOpacity(0.07),
+                                          scheme.onSurface.withValues(alpha: 0.07),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text('v${t.version}',
                                         style: AppThemes.poppins(context,
                                             fontSize: 8,
                                             color: scheme.onSurface
-                                                .withOpacity(0.45),
+                                                .withValues(alpha: 0.45),
                                             fontWeight: FontWeight.w500)),
                                   ),
                                 ],
@@ -663,7 +663,7 @@ Stack(
                                   style: AppThemes.poppins(context,
                                       fontSize: 10,
                                       color:
-                                          scheme.onSurface.withOpacity(0.55),
+                                          scheme.onSurface.withValues(alpha: 0.55),
                                       fontWeight: FontWeight.w400)),
                             ],
                           ),
@@ -706,7 +706,7 @@ Stack(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                          color: scheme.onSurface.withOpacity(0.12)),
+                          color: scheme.onSurface.withValues(alpha: 0.12)),
                     ),
                     child: ClipOval(
                       child: _logoBytes != null
@@ -718,10 +718,10 @@ Stack(
                                   errorBuilder: (_, __, ___) => Icon(
                                       Icons.storefront_outlined,
                                       color:
-                                          scheme.onSurface.withOpacity(0.3)),
+                                          scheme.onSurface.withValues(alpha: 0.3)),
                                 )
                               : Icon(Icons.storefront_outlined,
-                                  color: scheme.onSurface.withOpacity(0.3),
+                                  color: scheme.onSurface.withValues(alpha: 0.3),
                                   size: 30),
                     ),
                   ),
@@ -737,7 +737,7 @@ Stack(
                         Text('Square image recommended.\nDisplayed as a circle.',
                             style: AppThemes.poppins(context,
                                 fontSize: 10,
-                                color: scheme.onSurface.withOpacity(0.5),
+                                color: scheme.onSurface.withValues(alpha: 0.5),
                                 fontWeight: FontWeight.w400)),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
@@ -774,10 +774,10 @@ Stack(
                   height: 110,
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    color: scheme.primary.withOpacity(0.05),
+                    color: scheme.primary.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: scheme.primary.withOpacity(0.20)),
+                        color: scheme.primary.withValues(alpha: 0.20)),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: _bannerBytes != null
@@ -831,7 +831,7 @@ Stack(
               Text('Recommended: 1200 × 300 px',
                   style: AppThemes.poppins(context,
                       fontSize: 9,
-                      color: scheme.onSurface.withOpacity(0.4),
+                      color: scheme.onSurface.withValues(alpha: 0.4),
                       fontWeight: FontWeight.w500)),
             ],
           ),
@@ -865,7 +865,7 @@ Stack(
                                       fallback: Colors.black),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                      color: Colors.black.withOpacity(0.1)),
+                                      color: Colors.black.withValues(alpha: 0.1)),
                                 ),
                               ),
                             ),
@@ -905,7 +905,7 @@ Stack(
                                       fallback: Colors.white),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                      color: Colors.black.withOpacity(0.1)),
+                                      color: Colors.black.withValues(alpha: 0.1)),
                                 ),
                               ),
                             ),
@@ -987,27 +987,27 @@ Stack(
 
     final InputDecorationTheme inputTheme = InputDecorationTheme(
       filled: true,
-      fillColor: scheme.onPrimary.withOpacity(0.04),
+      fillColor: scheme.onPrimary.withValues(alpha: 0.04),
       contentPadding:
           const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       labelStyle: AppThemes.poppins(context,
           fontSize: 11,
           fontWeight: FontWeight.w500,
-          color: scheme.onSurface.withOpacity(0.64)),
+          color: scheme.onSurface.withValues(alpha: 0.64)),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
-            color: scheme.onSurface.withOpacity(0.15), width: 0.8),
+            color: scheme.onSurface.withValues(alpha: 0.15), width: 0.8),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
-            color: scheme.onSurface.withOpacity(0.15), width: 0.8),
+            color: scheme.onSurface.withValues(alpha: 0.15), width: 0.8),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
-            color: scheme.primary.withOpacity(0.50), width: 1),
+            color: scheme.primary.withValues(alpha: 0.50), width: 1),
       ),
     );
 
@@ -1053,7 +1053,7 @@ Stack(
                                     fontSize: 8,
                                     fontWeight: FontWeight.w500,
                                     color:
-                                        scheme.onSurface.withOpacity(0.55))),
+                                        scheme.onSurface.withValues(alpha: 0.55))),
                           ],
                         ),
                       ),
@@ -1095,7 +1095,7 @@ Stack(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: scheme.onSurface.withOpacity(0.06),
+                      color: scheme.onSurface.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: TabBar(
@@ -1105,7 +1105,7 @@ Stack(
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: <BoxShadow>[
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.07),
+                            color: Colors.black.withValues(alpha: 0.07),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -1115,7 +1115,7 @@ Stack(
                       dividerColor: Colors.transparent,
                       labelColor: scheme.primary,
                       unselectedLabelColor:
-                          scheme.onSurface.withOpacity(0.5),
+                          scheme.onSurface.withValues(alpha: 0.5),
                       labelStyle: AppThemes.poppins(context,
                           fontSize: 11, fontWeight: FontWeight.w700),
                       unselectedLabelStyle: AppThemes.poppins(context,
