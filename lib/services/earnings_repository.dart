@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shop_manager/core/errors/app_exception.dart';
+import 'package:shop_manager/core/errors/error_mapper.dart';
+import 'package:shop_manager/core/errors/api_retry.dart';
 import 'package:shop_manager/models/earnings.dart';
 import 'package:shop_manager/services/api_config.dart';
 import 'package:shop_manager/services/auth_service.dart';
@@ -69,7 +72,7 @@ class MockEarningsRepository implements EarningsRepository {
   Future<void> requestPayout(PayoutRequestPayload payload) async {
     await Future<void>.delayed(const Duration(milliseconds: 350));
     if (payload.amount != null && payload.amount! <= 0) {
-      throw Exception('Enter a valid payout amount.');
+      throw const ValidationException(message: 'Enter a valid payout amount.');
     }
   }
 
@@ -303,7 +306,7 @@ class FallbackEarningsRepository implements EarningsRepository {
 
 class BackendEarningsRepository implements EarningsRepository {
   BackendEarningsRepository({String? baseUrl, this.client})
-    : baseUrl = baseUrl ?? ApiConfig.baseUrl;
+    : baseUrl = ApiConfig.validateBaseUrl(baseUrl ?? ApiConfig.baseUrl);
 
   final String baseUrl;
   final http.Client? client;
@@ -312,22 +315,21 @@ class BackendEarningsRepository implements EarningsRepository {
   Future<EarningsDashboard> fetchDashboard({
     EarningsQuery query = const EarningsQuery(),
   }) async {
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     try {
       // Summary: GET /payment/earnings/dashboard/
-      final http.Response summaryResponse = await activeClient
-          .get(_endpoint('/payment/earnings/dashboard/'), headers: _headers())
-          .timeout(const Duration(seconds: 20));
+      final http.Response summaryResponse = await activeClient.get(
+        _endpoint('/payment/earnings/dashboard/'),
+        headers: _headers(),
+      );
       final Map<String, dynamic> summaryJson = _decodeResponse(summaryResponse);
       final EarningsSummary summary = EarningsSummary.fromJson(summaryJson);
 
       // History: GET /payment/earnings/history/
-      final http.Response historyResponse = await activeClient
-          .get(
-            _endpoint('/payment/earnings/history/', query.toQueryParameters()),
-            headers: _headers(),
-          )
-          .timeout(const Duration(seconds: 20));
+      final http.Response historyResponse = await activeClient.get(
+        _endpoint('/payment/earnings/history/', query.toQueryParameters()),
+        headers: _headers(),
+      );
       final Map<String, dynamic> historyJson = _decodeResponse(historyResponse);
       final PaginatedEarnings history = PaginatedEarnings.fromJson(
         historyJson,
@@ -336,6 +338,10 @@ class BackendEarningsRepository implements EarningsRepository {
       );
 
       return EarningsDashboard(summary: summary, history: history);
+    } on AppException {
+      rethrow;
+    } catch (error) {
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
@@ -348,17 +354,15 @@ class BackendEarningsRepository implements EarningsRepository {
     int page = 1,
     int pageSize = 20,
   }) async {
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     try {
-      final http.Response response = await activeClient
-          .get(
-            _endpoint('/payment/payouts/history/', <String, String>{
-              'page': page.toString(),
-              'page_size': pageSize.toString(),
-            }),
-            headers: _headers(),
-          )
-          .timeout(const Duration(seconds: 20));
+      final http.Response response = await activeClient.get(
+        _endpoint('/payment/payouts/history/', <String, String>{
+          'page': page.toString(),
+          'page_size': pageSize.toString(),
+        }),
+        headers: _headers(),
+      );
 
       final Map<String, dynamic> data = _decodeResponse(response);
       final Map<String, dynamic> historyJson =
@@ -370,6 +374,10 @@ class BackendEarningsRepository implements EarningsRepository {
         page: page,
         pageSize: pageSize,
       );
+    } on AppException {
+      rethrow;
+    } catch (error) {
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
@@ -379,16 +387,18 @@ class BackendEarningsRepository implements EarningsRepository {
 
   @override
   Future<void> requestPayout(PayoutRequestPayload payload) async {
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     try {
-      final http.Response response = await activeClient
-          .post(
-            _endpoint('/payment/payouts/request/'),
-            headers: _headers(contentType: true),
-            body: jsonEncode(payload.toJson()),
-          )
-          .timeout(const Duration(seconds: 20));
+      final http.Response response = await activeClient.post(
+        _endpoint('/payment/payouts/request/'),
+        headers: _headers(contentType: true),
+        body: jsonEncode(payload.toJson()),
+      );
       _decodeResponse(response);
+    } on AppException {
+      rethrow;
+    } catch (error) {
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
@@ -399,7 +409,7 @@ class BackendEarningsRepository implements EarningsRepository {
   Map<String, String> _headers({bool contentType = false}) {
     final String? token = AuthSessionStore.token;
     if (token == null) {
-      throw Exception('Not authenticated. Please login first.');
+      throw const UnauthorizedException();
     }
     return <String, String>{
       'Accept': 'application/json',
@@ -422,10 +432,10 @@ class BackendEarningsRepository implements EarningsRepository {
   Map<String, dynamic> _decodeResponse(http.Response response) {
     final Map<String, dynamic> body = _decodeBody(response.body);
     if (response.statusCode == 401) {
-      throw Exception('Session expired. Please login again.');
+      throw const UnauthorizedException();
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(_messageFromErrorBody(body, response.statusCode));
+      throw ErrorMapper.fromHttpResponse(response);
     }
     return body;
   }
@@ -434,34 +444,10 @@ class BackendEarningsRepository implements EarningsRepository {
     if (body.trim().isEmpty) {
       return <String, dynamic>{};
     }
-    final Object? decoded = jsonDecode(body);
+    final Object? decoded = ErrorMapper.decodeJson(body);
     if (decoded is Map<String, dynamic>) {
       return decoded;
     }
     throw const FormatException('Expected a JSON object.');
-  }
-
-  String _messageFromErrorBody(Map<String, dynamic> body, int statusCode) {
-    // Django views in this app commonly return {"detail": "..."} on error.
-    final Object? detail = body['detail'];
-    if (detail is String && detail.isNotEmpty) {
-      return detail;
-    }
-    if (detail is List && detail.isNotEmpty) {
-      return detail.join(', ');
-    }
-    // DRF serializer validation errors: {"field": ["msg1", "msg2"], ...}
-    final List<String> fieldErrors = <String>[];
-    body.forEach((String key, dynamic value) {
-      if (value is List) {
-        fieldErrors.addAll(value.map((dynamic v) => '$key: $v'));
-      }
-    });
-    if (fieldErrors.isNotEmpty) {
-      return fieldErrors.join('; ');
-    }
-    return body['message']?.toString() ??
-        body['error']?.toString() ??
-        'Payment request failed with status $statusCode.';
   }
 }

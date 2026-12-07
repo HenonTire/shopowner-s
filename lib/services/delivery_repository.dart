@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shop_manager/core/errors/app_exception.dart';
+import 'package:shop_manager/core/errors/error_mapper.dart';
+import 'package:shop_manager/core/errors/api_retry.dart';
 import 'package:shop_manager/services/api_config.dart';
 import 'package:shop_manager/services/auth_service.dart';
 
@@ -28,12 +31,16 @@ class DeliverySettings {
 
   static String labelToBackend(String label) {
     return _backendToLabel.entries
-        .firstWhere((MapEntry<String, String> e) => e.value == label, orElse: () => const MapEntry('1_BUSINESS_DAY', '1 business day'))
+        .firstWhere(
+          (MapEntry<String, String> e) => e.value == label,
+          orElse: () => const MapEntry('1_BUSINESS_DAY', '1 business day'),
+        )
         .key;
   }
 
   factory DeliverySettings.fromJson(Map<String, dynamic> json) {
-    final String backendKey = json['processing_time']?.toString() ?? '1_BUSINESS_DAY';
+    final String backendKey =
+        json['processing_time']?.toString() ?? '1_BUSINESS_DAY';
     return DeliverySettings(
       regions: json['regions']?.toString() ?? '',
       fee: double.tryParse(json['fee']?.toString() ?? '') ?? 0.0,
@@ -44,14 +51,16 @@ class DeliverySettings {
 }
 
 class DeliveryRepository {
-  DeliveryRepository({String? baseUrl, this.client}) : baseUrl = baseUrl ?? ApiConfig.baseUrl;
+  DeliveryRepository({String? baseUrl, this.client})
+    : baseUrl = ApiConfig.validateBaseUrl(baseUrl ?? ApiConfig.baseUrl);
 
   final String baseUrl;
   final http.Client? client;
 
   Uri _endpoint(String path) {
-    final String normalized =
-        baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    final String normalized = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
     return Uri.parse('$normalized$path');
   }
 
@@ -65,36 +74,28 @@ class DeliveryRepository {
   }
 
   Future<DeliverySettings> fetchMyDeliverySettings() async {
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/me/delivery/');
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 FETCH DELIVERY SETTINGS');
-    print('📍 Full Endpoint: $endpoint');
-    print('═══════════════════════════════════════════════════════');
-
     try {
-      final http.Response response =
-          await activeClient.get(endpoint, headers: _headers).timeout(const Duration(seconds: 20));
-
-      print('✅ Status: ${response.statusCode}');
-      print('   Body: ${response.body}');
+      final http.Response response = await activeClient.get(
+        endpoint,
+        headers: _headers,
+      );
 
       final Map<String, dynamic> body = _decodeBody(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw AuthFailure(_messageFromErrorBody(body));
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
       return DeliverySettings.fromJson(body);
-    } on AuthFailure {
+    } on AppException {
       rethrow;
-    } catch (e) {
-      print('❌ Fetch delivery settings error: $e');
-      throw const AuthFailure('Could not load delivery settings.');
+    } catch (error) {
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) activeClient.close();
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
@@ -104,7 +105,7 @@ class DeliveryRepository {
     required bool pickupAvailable,
     required String processingTimeLabel,
   }) async {
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/me/delivery/');
 
     final Map<String, dynamic> payload = <String, dynamic>{
@@ -114,53 +115,32 @@ class DeliveryRepository {
       'processing_time': DeliverySettings.labelToBackend(processingTimeLabel),
     };
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 UPDATE DELIVERY SETTINGS');
-    print('📍 Full Endpoint: $endpoint');
-    print('📦 Payload: $payload');
-    print('═══════════════════════════════════════════════════════');
-
     try {
-      final http.Response response = await activeClient
-          .patch(endpoint, headers: _headers, body: jsonEncode(payload))
-          .timeout(const Duration(seconds: 20));
-
-      print('✅ Status: ${response.statusCode}');
-      print('   Body: ${response.body}');
+      final http.Response response = await activeClient.patch(
+        endpoint,
+        headers: _headers,
+        body: jsonEncode(payload),
+      );
 
       final Map<String, dynamic> body = _decodeBody(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw AuthFailure(_messageFromErrorBody(body));
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
       return DeliverySettings.fromJson(body);
-    } on AuthFailure {
+    } on AppException {
       rethrow;
-    } catch (e) {
-      print('❌ Update delivery settings error: $e');
-      throw const AuthFailure('Could not update delivery settings.');
+    } catch (error) {
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) activeClient.close();
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
   Map<String, dynamic> _decodeBody(String body) {
     if (body.trim().isEmpty) return <String, dynamic>{};
-    final Object? decoded = jsonDecode(body);
+    final Object? decoded = ErrorMapper.decodeJson(body);
     return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-  }
-
-  String _messageFromErrorBody(Map<String, dynamic> body) {
-    final String? direct = body['detail']?.toString() ?? body['message']?.toString();
-    if (direct != null) return direct;
-    for (final MapEntry<String, dynamic> entry in body.entries) {
-      final Object? value = entry.value;
-      if (value is List && value.isNotEmpty) {
-        return '${entry.key}: ${value.first}';
-      }
-    }
-    return 'Request failed. Please check your input.';
   }
 }

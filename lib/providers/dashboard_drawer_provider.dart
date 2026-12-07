@@ -34,27 +34,28 @@ class DashboardDrawerState {
 
 class DashboardDrawerController extends StateNotifier<DashboardDrawerState> {
   DashboardDrawerController()
-      : super(
-          const DashboardDrawerState(
-            expandedSections: <DashboardDrawerSectionId>{
-              DashboardDrawerSectionId.businessManagement,
-              DashboardDrawerSectionId.settingsAndAccount,
-            },
-            pinnedItems: <DashboardDrawerItemId>{
-              DashboardDrawerItemId.products,
-              DashboardDrawerItemId.analytics,
-              DashboardDrawerItemId.profileSettings,
-            },
-            selectedItem: DashboardDrawerItemId.dashboard,
-            badges: <DashboardDrawerItemId, int>{
-              DashboardDrawerItemId.orders: 3,
-              DashboardDrawerItemId.customers: 2,
-            },
-          ),
-        );
+    : super(
+        const DashboardDrawerState(
+          expandedSections: <DashboardDrawerSectionId>{
+            DashboardDrawerSectionId.businessManagement,
+            DashboardDrawerSectionId.settingsAndAccount,
+          },
+          pinnedItems: <DashboardDrawerItemId>{
+            DashboardDrawerItemId.products,
+            DashboardDrawerItemId.analytics,
+            DashboardDrawerItemId.profileSettings,
+          },
+          selectedItem: DashboardDrawerItemId.dashboard,
+          badges: <DashboardDrawerItemId, int>{
+            DashboardDrawerItemId.orders: 3,
+            DashboardDrawerItemId.customers: 2,
+          },
+        ),
+      );
 
   void toggleSection(DashboardDrawerSectionId id) {
-    final Set<DashboardDrawerSectionId> next = Set<DashboardDrawerSectionId>.from(state.expandedSections);
+    final Set<DashboardDrawerSectionId> next =
+        Set<DashboardDrawerSectionId>.from(state.expandedSections);
     if (!next.add(id)) {
       next.remove(id);
     }
@@ -62,7 +63,9 @@ class DashboardDrawerController extends StateNotifier<DashboardDrawerState> {
   }
 
   void togglePin(DashboardDrawerItemId id) {
-    final Set<DashboardDrawerItemId> next = Set<DashboardDrawerItemId>.from(state.pinnedItems);
+    final Set<DashboardDrawerItemId> next = Set<DashboardDrawerItemId>.from(
+      state.pinnedItems,
+    );
     if (!next.add(id)) {
       next.remove(id);
     }
@@ -70,7 +73,8 @@ class DashboardDrawerController extends StateNotifier<DashboardDrawerState> {
   }
 
   void selectItem(DashboardDrawerItemId id) {
-    final Map<DashboardDrawerItemId, int> badges = Map<DashboardDrawerItemId, int>.from(state.badges);
+    final Map<DashboardDrawerItemId, int> badges =
+        Map<DashboardDrawerItemId, int>.from(state.badges);
     final int? currentBadge = badges[id];
     if (currentBadge != null && currentBadge > 0) {
       badges[id] = math.max(0, currentBadge - 1);
@@ -82,7 +86,8 @@ class DashboardDrawerController extends StateNotifier<DashboardDrawerState> {
   }
 
   void setBadge(DashboardDrawerItemId id, int count) {
-    final Map<DashboardDrawerItemId, int> badges = Map<DashboardDrawerItemId, int>.from(state.badges);
+    final Map<DashboardDrawerItemId, int> badges =
+        Map<DashboardDrawerItemId, int>.from(state.badges);
     if (count <= 0) {
       badges.remove(id);
     } else {
@@ -92,9 +97,10 @@ class DashboardDrawerController extends StateNotifier<DashboardDrawerState> {
   }
 }
 
-final StateNotifierProvider<DashboardDrawerController, DashboardDrawerState> dashboardDrawerProvider =
-    StateNotifierProvider<DashboardDrawerController, DashboardDrawerState>(
-  (StateNotifierProviderRef<DashboardDrawerController, DashboardDrawerState> ref) {
-    return DashboardDrawerController();
-  },
-);
+final StateNotifierProvider<DashboardDrawerController, DashboardDrawerState>
+dashboardDrawerProvider =
+    StateNotifierProvider<DashboardDrawerController, DashboardDrawerState>((
+      Ref ref,
+    ) {
+      return DashboardDrawerController();
+    });

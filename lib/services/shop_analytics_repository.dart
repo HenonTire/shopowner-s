@@ -1,6 +1,7 @@
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
+import 'package:shop_manager/core/errors/app_exception.dart';
+import 'package:shop_manager/core/errors/error_mapper.dart';
+import 'package:shop_manager/core/errors/api_retry.dart';
 import 'package:shop_manager/providers/shop_analytics_trend.dart';
 
 import 'package:shop_manager/services/api_config.dart';
@@ -35,10 +36,8 @@ class MockShopAnalyticsRepository implements ShopAnalyticsRepository {
 }
 
 class BackendShopAnalyticsRepository implements ShopAnalyticsRepository {
-  BackendShopAnalyticsRepository({
-    String? baseUrl,
-    this.client,
-  }) : baseUrl = baseUrl ?? ApiConfig.baseUrl;
+  BackendShopAnalyticsRepository({String? baseUrl, this.client})
+    : baseUrl = ApiConfig.validateBaseUrl(baseUrl ?? ApiConfig.baseUrl);
 
   final String baseUrl;
   final http.Client? client;
@@ -48,40 +47,44 @@ class BackendShopAnalyticsRepository implements ShopAnalyticsRepository {
     required String period,
     int limit = 12,
   }) async {
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     try {
       final String? token = AuthSessionStore.token;
       if (token == null) {
-        throw Exception('Not authenticated. Please login first.');
+        throw const UnauthorizedException();
       }
 
       final Uri endpoint = _buildEndpoint(period, limit);
 
-      final http.Response response = await activeClient
-          .get(
-            endpoint,
-            headers: <String, String>{
-              'Accept': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(const Duration(seconds: 20));
+      final http.Response response = await activeClient.get(
+        endpoint,
+        headers: <String, String>{
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
 
       if (response.statusCode == 401) {
-        throw Exception('Session expired. Please login again.');
+        throw const UnauthorizedException();
       }
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception('Failed to fetch trend: ${response.statusCode}');
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
-      final Map<String, dynamic> data = jsonDecode(response.body) as Map<String, dynamic>;
-      final List<dynamic> trendJson = data['trend'] as List<dynamic>? ?? <dynamic>[];
+      final Map<String, dynamic> data =
+          ErrorMapper.decodeJson(response.body) as Map<String, dynamic>;
+      final List<dynamic> trendJson =
+          data['trend'] as List<dynamic>? ?? <dynamic>[];
 
       return trendJson
           .whereType<Map<String, dynamic>>()
           .map(ShopAnalyticsTrendPoint.fromJson)
           .toList();
+    } on AppException {
+      rethrow;
+    } catch (error) {
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
@@ -96,9 +99,8 @@ class BackendShopAnalyticsRepository implements ShopAnalyticsRepository {
 
     final Uri base = Uri.parse('$normalizedBaseUrl/analytics/shop/dashboard/');
 
-    return base.replace(queryParameters: <String, String>{
-      'period': period,
-      'limit': '$limit',
-    });
+    return base.replace(
+      queryParameters: <String, String>{'period': period, 'limit': '$limit'},
+    );
   }
 }

@@ -1,25 +1,20 @@
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
+import 'package:shop_manager/core/errors/app_exception.dart';
+import 'package:shop_manager/core/errors/error_mapper.dart';
+import 'package:shop_manager/core/errors/api_retry.dart';
 import 'package:shop_manager/models/weekly_report.dart';
 import 'package:shop_manager/services/api_config.dart';
 import 'package:shop_manager/services/auth_service.dart';
 
 abstract class WeeklyReportRepository {
-  Future<WeeklyReport> fetchWeeklyReport({
-    DateTime? from,
-    DateTime? to,
-  });
+  Future<WeeklyReport> fetchWeeklyReport({DateTime? from, DateTime? to});
 }
 
 class MockWeeklyReportRepository implements WeeklyReportRepository {
   const MockWeeklyReportRepository();
 
   @override
-  Future<WeeklyReport> fetchWeeklyReport({
-    DateTime? from,
-    DateTime? to,
-  }) async {
+  Future<WeeklyReport> fetchWeeklyReport({DateTime? from, DateTime? to}) async {
     await Future<void>.delayed(const Duration(milliseconds: 700));
 
     return WeeklyReport(
@@ -39,64 +34,51 @@ class MockWeeklyReportRepository implements WeeklyReportRepository {
 }
 
 class BackendWeeklyReportRepository implements WeeklyReportRepository {
-  BackendWeeklyReportRepository({
-    String? baseUrl,
-    this.client,
-  }) : baseUrl = baseUrl ?? ApiConfig.baseUrl;
+  BackendWeeklyReportRepository({String? baseUrl, this.client})
+    : baseUrl = ApiConfig.validateBaseUrl(baseUrl ?? ApiConfig.baseUrl);
 
   final String baseUrl;
   final http.Client? client;
 
   @override
-  Future<WeeklyReport> fetchWeeklyReport({
-    DateTime? from,
-    DateTime? to,
-  }) async {
-    final http.Client activeClient = client ?? http.Client();
+  Future<WeeklyReport> fetchWeeklyReport({DateTime? from, DateTime? to}) async {
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     try {
-       print('===== Weekly Report Request =====');
       final String? token = AuthSessionStore.token;
-      print('Token exists: ${token != null}');
-      print('Base URL: $baseUrl');
+
       if (token == null) {
-        throw Exception('Not authenticated. Please login first.');
+        throw const UnauthorizedException();
       }
 
       final Uri endpoint = _buildEndpoint(from, to);
-      print('Endpoint: $endpoint');
-     print('From: $from');
-     print('To: $to');
 
-      final http.Response response = await activeClient
-          .get(
-            endpoint,
-            headers: <String, String>{
-              'Accept': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(const Duration(seconds: 20));
-    print('Status Code: ${response.statusCode}');
-    print('Response Body:');
-    print(response.body);
+      final http.Response response = await activeClient.get(
+        endpoint,
+        headers: <String, String>{
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
 
       if (response.statusCode == 401) {
-        throw Exception('Session expired. Please login again.');
+        throw const UnauthorizedException();
       }
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception('Failed to fetch report: ${response.statusCode}');
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
-      final Map<String, dynamic> data = jsonDecode(response.body);
+      final Map<String, dynamic> data = ErrorMapper.decodeJson(response.body);
 
       return WeeklyReport(
-        generatedAt: DateTime.parse(data['generated_at']?.toString() ?? DateTime.now().toIso8601String()),
+        generatedAt: DateTime.parse(
+          data['generated_at']?.toString() ?? DateTime.now().toIso8601String(),
+        ),
         growthRate: (data['growth_rate'] as num?)?.toDouble() ?? 0.0,
         points: _parsePoints(data['points'] ?? data['data'] ?? []),
       );
-    } catch (e) {
-      rethrow;
+    } catch (error) {
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
@@ -119,17 +101,24 @@ class BackendWeeklyReportRepository implements WeeklyReportRepository {
       queryParams['to'] = to.toIso8601String().split('T')[0];
     }
 
-    return base.replace(queryParameters: queryParams.isEmpty ? null : queryParams);
+    return base.replace(
+      queryParameters: queryParams.isEmpty ? null : queryParams,
+    );
   }
 
   List<WeeklyReportPoint> _parsePoints(List<dynamic> data) {
     return data
         .whereType<Map<String, dynamic>>()
-        .map((Map<String, dynamic> point) => WeeklyReportPoint(
-              dayLabel: point['day_label']?.toString() ?? point['day']?.toString() ?? '',
-              sales: (point['sales'] as num?)?.toDouble() ?? 0.0,
-              orders: point['orders'] as int? ?? 0,
-            ))
+        .map(
+          (Map<String, dynamic> point) => WeeklyReportPoint(
+            dayLabel:
+                point['day_label']?.toString() ??
+                point['day']?.toString() ??
+                '',
+            sales: (point['sales'] as num?)?.toDouble() ?? 0.0,
+            orders: point['orders'] as int? ?? 0,
+          ),
+        )
         .toList();
   }
 }

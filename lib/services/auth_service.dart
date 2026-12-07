@@ -1,8 +1,44 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
-import 'package:http/http.dart' as http; // ← add this line
+import 'package:http/http.dart' as http;
+import 'package:shop_manager/core/errors/api_retry.dart'; // ← add this line
 import 'package:shop_manager/services/api_config.dart';
+import 'package:shop_manager/services/app_diagnostics.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
+import 'package:shop_manager/core/errors/error_mapper.dart';
+
+abstract interface class AuthSecureStorage {
+  Future<void> write({required String key, required String value});
+  Future<String?> read({required String key});
+  Future<void> delete({required String key});
+}
+
+class FlutterSecureAuthStorage implements AuthSecureStorage {
+  FlutterSecureAuthStorage([FlutterSecureStorage? storage])
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<void> write({required String key, required String value}) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<String?> read({required String key}) => _storage.read(key: key);
+
+  @override
+  Future<void> delete({required String key}) => _storage.delete(key: key);
+}
+
+class AuthStorageFailure implements Exception {
+  const AuthStorageFailure(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 class LoginRequest {
   const LoginRequest({required this.identifier, required this.password});
@@ -128,17 +164,38 @@ class AuthSessionStore {
   static const String _kToken = 'auth_token';
   static const String _kUser = 'auth_user';
   static const String _kCookie = 'auth_cookie';
-  static final FlutterSecureStorage _secure = const FlutterSecureStorage();
+  static AuthSecureStorage _secure = FlutterSecureAuthStorage();
+  static Future<void> _operationQueue = Future<void>.value();
+  static Future<void>? _clearInFlight;
 
-  /// Save the in-memory session and persist it to secure storage.
-  /// This method intentionally returns void so existing callers don't need to await it.
-  static void save(AuthSession session) {
-    print("SESSION SAVED");
-    _current = session;
-    _persistSession(session);
+  @visibleForTesting
+  static void useStorageForTesting(AuthSecureStorage storage) {
+    _secure = storage;
+    _operationQueue = Future<void>.value();
+    _clearInFlight = null;
+    _current = null;
   }
 
-  static Future<void> _persistSession(AuthSession session) async {
+  @visibleForTesting
+  static void resetStorageForTesting() {
+    _secure = FlutterSecureAuthStorage();
+    _operationQueue = Future<void>.value();
+    _clearInFlight = null;
+    _current = null;
+  }
+
+  static Future<T> _serialized<T>(Future<T> Function() operation) {
+    final Future<T> result = _operationQueue.then((_) => operation());
+    _operationQueue = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    return result;
+  }
+
+  /// Persists all session values before exposing the authenticated session.
+  static Future<void> save(AuthSession session) => _serialized(() async {
+    _current = null;
     try {
       await _secure.write(key: _kToken, value: session.token);
       await _secure.write(
@@ -162,22 +219,20 @@ class AuthSessionStore {
           value: exp.toIso8601String(),
         );
       } catch (_) {
-        // ignore
+        // Some backends use opaque access tokens without a JWT expiry claim.
       }
-    } catch (e) {
-      print('Failed to persist session: $e');
+      _current = session;
+    } catch (_) {
+      _current = null;
+      await _deletePersistedBestEffort();
+      throw const AuthStorageFailure('Could not securely save your session.');
     }
-  }
+  });
 
   /// Update user in-memory and in persistent storage.
-  static void updateUser(AuthUser user) {
-    if (_current == null) return;
-    print("SESSION USER UPDATED: phone=${user.phone}");
-    _current = AuthSession(token: _current!.token, user: user);
-    _persistUser(user);
-  }
-
-  static Future<void> _persistUser(AuthUser user) async {
+  static Future<void> updateUser(AuthUser user) => _serialized(() async {
+    final AuthSession? session = _current;
+    if (session == null) return;
     try {
       await _secure.write(
         key: _kUser,
@@ -191,44 +246,82 @@ class AuthSessionStore {
           'email_verified': user.isVerified,
         }),
       );
-    } catch (e) {
-      print('Failed to persist user: $e');
+      _current = AuthSession(token: session.token, user: user);
+    } catch (_) {
+      throw const AuthStorageFailure('Could not securely update your session.');
     }
-  }
+  });
 
   /// Clears in-memory session and wipes persisted values.
-  static void clear() {
+  static Future<void> clear() {
+    final Future<void>? existing = _clearInFlight;
+    if (existing != null) return existing;
     _current = null;
-    _clearPersisted();
+    final Future<void> operation = _serialized(() async {
+      Object? firstError;
+      for (final String key in <String>[
+        _kToken,
+        _kUser,
+        '${_kToken}_expires',
+        _kCookie,
+      ]) {
+        try {
+          await _secure.delete(key: key);
+        } catch (error) {
+          firstError ??= error;
+        }
+      }
+      if (firstError != null) {
+        throw const AuthStorageFailure(
+          'Could not clear all saved session data.',
+        );
+      }
+    }).whenComplete(() => _clearInFlight = null);
+    _clearInFlight = operation;
+    return operation;
   }
 
-  static Future<void> _clearPersisted() async {
-    try {
-      await _secure.delete(key: _kToken);
-      await _secure.delete(key: _kUser);
-      await _secure.delete(key: '${_kToken}_expires');
-      await _secure.delete(key: _kCookie);
-    } catch (e) {
-      print('Failed to clear persisted session: $e');
+  static Future<void> _deletePersistedBestEffort() async {
+    for (final String key in <String>[
+      _kToken,
+      _kUser,
+      '${_kToken}_expires',
+      _kCookie,
+    ]) {
+      try {
+        await _secure.delete(key: key);
+      } catch (_) {
+        // Preserve the original save failure while attempting every deletion.
+      }
     }
   }
 
   /// Restores persisted session into memory. Call this during app startup.
-  static Future<void> restore() async {
+  static Future<void> restore() => _serialized(() async {
+    _current = null;
     try {
       final String? token = await _secure.read(key: _kToken);
       final String? userJson = await _secure.read(key: _kUser);
-      if (token != null && userJson != null) {
+      if (token != null &&
+          token.isNotEmpty &&
+          userJson != null &&
+          userJson.isNotEmpty) {
         final Map<String, dynamic> userMap =
-            jsonDecode(userJson) as Map<String, dynamic>;
+            ErrorMapper.decodeJson(userJson) as Map<String, dynamic>;
         final AuthUser user = AuthUser.fromJson(userMap);
+        if (user.id.trim().isEmpty ||
+            (user.email.trim().isEmpty && user.name.trim().isEmpty)) {
+          throw const FormatException('Incomplete stored user record.');
+        }
         _current = AuthSession(token: token, user: user);
+      } else {
+        await _deletePersistedBestEffort();
       }
-    } catch (e) {
-      print('Failed to restore session: $e');
-      await _clearPersisted();
+    } catch (_) {
+      await _deletePersistedBestEffort();
+      throw const AuthStorageFailure('Could not restore the saved session.');
     }
-  }
+  });
 
   /// Returns whether the currently-loaded access token is expired.
   /// If no session exists, this returns true.
@@ -243,18 +336,25 @@ class AuthSessionStore {
 
   /// Persist raw Set-Cookie header value (server may set refresh cookie here).
   static Future<void> persistCookieHeader(String? header) async {
-    if (header == null) return;
     try {
-      await _secure.write(key: _kCookie, value: header);
-    } catch (e) {
-      print('Failed to persist cookie header: $e');
+      await _serialized(() async {
+        if (header == null || header.isEmpty) {
+          await _secure.delete(key: _kCookie);
+        } else {
+          await _secure.write(key: _kCookie, value: header);
+        }
+      });
+    } catch (_) {
+      throw const AuthStorageFailure(
+        'Could not securely save the refresh credential.',
+      );
     }
   }
 
   /// Returns the stored cookie header (if any) to be sent on subsequent requests.
   static Future<String?> getStoredCookie() async {
     try {
-      final String? raw = await _secure.read(key: _kCookie);
+      final String? raw = await _serialized(() => _secure.read(key: _kCookie));
       if (raw == null || raw.isEmpty) return null;
       // raw Set-Cookie header may contain attributes like Path, HttpOnly, etc.
       // Return only the cookie name=value pair suitable for the Cookie header.
@@ -263,18 +363,22 @@ class AuthSessionStore {
       final String pair = first.split(';').first.trim();
       return pair;
     } catch (_) {
-      return null;
+      throw const AuthStorageFailure(
+        'Could not read the saved refresh credential.',
+      );
     }
   }
 }
 
-class AuthFailure implements Exception {
-  const AuthFailure(this.message);
+class AuthFailure extends AppException {
+  const AuthFailure(String message)
+    : super(
+        userMessage: message,
+        recovery: RecoveryAction.retry,
+        code: 'AUTH_FAILURE',
+      );
 
-  final String message;
-
-  @override
-  String toString() => message;
+  String get message => userMessage;
 }
 
 abstract class AuthService {
@@ -299,10 +403,12 @@ class MockAuthService implements AuthService {
 
 class BackendAuthService implements AuthService {
   BackendAuthService({String? baseUrl, this.client})
-    : baseUrl = baseUrl ?? ApiConfig.baseUrl;
+    : baseUrl = ApiConfig.validateBaseUrl(baseUrl ?? ApiConfig.baseUrl);
 
   final String baseUrl;
   final http.Client? client;
+  static Future<void>? _refreshInFlight;
+  static Future<void>? _logoutAllInFlight;
 
   /// Registers a new shop-owner account via POST /auth/register-shop-owner/.
   /// Registration does NOT log the user in — email verification is required
@@ -310,110 +416,66 @@ class BackendAuthService implements AuthService {
   /// Callers should show a "check your email" screen, not navigate into
   /// the authenticated app shell.
   Future<AuthUser> register(RegisterRequest request) async {
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/register-shop-owner/');
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 FLUTTER REGISTER (shop-owner)');
-    print('═══════════════════════════════════════════════════════');
-    print('📍 Backend URL: $baseUrl');
-    print('📍 Full Endpoint: $endpoint');
-
     try {
-      final http.Response response = await activeClient
-          .post(
-            endpoint,
-            headers: const <String, String>{
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(request.toJson()),
-          )
-          .timeout(const Duration(seconds: 20));
-
-      print('✅ Response received from backend');
-      print('   Status: ${response.statusCode}');
-      print('   Body: ${response.body}');
+      final http.Response response = await activeClient.post(
+        endpoint,
+        headers: const <String, String>{
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode(request.toJson()),
+      );
+      AppDiagnostics.apiResponse('registration', response.statusCode);
 
       final Map<String, dynamic> body = _decodeBody(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final errorMsg = _messageFromErrorBody(body);
-        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
-        throw AuthFailure(errorMsg);
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
       // Registration response is just the plain user object — no token.
       final AuthUser createdUser = AuthUser.fromJson(body);
-      print('✅ Registration successful! Verification email sent.');
-      print('   User: ${createdUser.email}');
 
       return createdUser;
-    } on AuthFailure catch (e) {
-      print('❌ Registration failed: ${e.message}');
+    } on AppException {
       rethrow;
-    } on FormatException catch (e) {
-      print('❌ JSON Format Error: ${e.message}');
+    } on FormatException {
       throw const AuthFailure(
         'Registration failed because the server returned invalid data.',
       );
-    } catch (e, stackTrace) {
-      print('❌ Network/Connection Error during registration:');
-      print('   Error: $e');
-      print('   Type: ${e.runtimeType}');
-      print('   Stack: $stackTrace');
-      throw const AuthFailure(
-        'Could not reach the backend. Check the API URL and try again.',
-      );
+    } catch (error) {
+      AppDiagnostics.apiFailure('registration', error.runtimeType);
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
       }
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
   @override
   Future<void> login(LoginRequest request) async {
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/login/');
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 FLUTTER LOGIN ATTEMPT');
-    print('═══════════════════════════════════════════════════════');
-    print('📍 Backend URL: $baseUrl');
-    print('📍 Full Endpoint: $endpoint');
-    print('👤 Username: ${request.identifier}');
-    print('═══════════════════════════════════════════════════════');
-
     try {
-      final http.Response response = await activeClient
-          .post(
-            endpoint,
-            headers: const <String, String>{
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(request.toJson()),
-          )
-          .timeout(const Duration(seconds: 20));
-
-      print('✅ Response received from backend');
-      print('   Status: ${response.statusCode}');
-      print('   Body length: ${response.body.length} bytes');
-
-      if (response.body.length < 500) {
-        print('   Body: ${response.body}');
-      } else {
-        print('   Body: ${response.body.substring(0, 200)}...');
-      }
+      final http.Response response = await activeClient.post(
+        endpoint,
+        headers: const <String, String>{
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode(request.toJson()),
+      );
+      AppDiagnostics.apiResponse('login', response.statusCode);
 
       final Map<String, dynamic> body = _decodeBody(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final errorMsg = _messageFromErrorBody(body);
-        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
-        throw AuthFailure(errorMsg);
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
       final String token =
@@ -424,65 +486,55 @@ class BackendAuthService implements AuthService {
       final Object? userBody = body['user'];
 
       if (token.isEmpty || userBody is! Map<String, dynamic>) {
-        print('❌ ERROR: Missing token or user data in response');
         throw const AuthFailure(
           'Login response was missing token or user data.',
         );
       }
 
-      print('✅ Login successful!');
-      print('   Token: ${token.substring(0, 30)}...');
-      print('   User: ${userBody['email'] ?? userBody['name']}');
-      print('DEBUG raw login user body: $userBody');
-
-      // Persist any refresh cookie sent as Set-Cookie so it can be reused after app restart.
-      try {
-        final String? setCookie = response.headers['set-cookie'];
-        if (setCookie != null && setCookie.isNotEmpty) {
-          AuthSessionStore.persistCookieHeader(setCookie);
-        }
-      } catch (e) {
-        print('Could not persist set-cookie header: $e');
+      final AuthUser user = AuthUser.fromJson(userBody);
+      if (user.id.trim().isEmpty ||
+          (user.email.trim().isEmpty && user.name.trim().isEmpty)) {
+        throw const AuthFailure(
+          'Login response was missing required user information.',
+        );
       }
 
-      AuthSessionStore.save(
-        AuthSession(token: token, user: AuthUser.fromJson(userBody)),
+      // Persist any refresh cookie sent as Set-Cookie so it can be reused after app restart.
+      final String? setCookie = response.headers['set-cookie'];
+      await AuthSessionStore.persistCookieHeader(setCookie);
+
+      await AuthSessionStore.save(AuthSession(token: token, user: user));
+    } on AuthStorageFailure {
+      await AuthSessionStore.clear();
+      throw const AuthFailure(
+        'Could not securely save your session. Try again.',
       );
-    } on AuthFailure catch (e) {
-      print('❌ Authentication failed: ${e.message}');
+    } on AppException {
       rethrow;
-    } on FormatException catch (e) {
-      print('❌ JSON Format Error: ${e.message}');
-      throw const AuthFailure(
-        'Login failed because the server returned invalid data.',
-      );
-    } catch (e, stackTrace) {
-      print('❌ Network/Connection Error:');
-      print('   Error: $e');
-      print('   Type: ${e.runtimeType}');
-      print('   Stack: $stackTrace');
-      throw const AuthFailure(
-        'Could not reach the backend. Check the API URL and try again.',
-      );
+    } on FormatException {
+      throw const UnexpectedResponseException();
+    } catch (error) {
+      AppDiagnostics.apiFailure('login', error.runtimeType);
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
       }
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
   /// Attempts to refresh the access token by POSTing to the backend refresh endpoint.
   /// It relies on the refresh token being sent as an httpOnly cookie by the server during login.
   /// The stored cookie header (if any) will be attached to the request.
-  Future<void> refreshToken() async {
-    final http.Client activeClient = client ?? http.Client();
-    final Uri endpoint = _endpoint('/auth/refresh/');
+  Future<void> refreshToken() {
+    return _refreshInFlight ??= _refreshTokenOnce().whenComplete(() {
+      _refreshInFlight = null;
+    });
+  }
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 REFRESHING ACCESS TOKEN');
-    print('📍 Full Endpoint: $endpoint');
-    print('═══════════════════════════════════════════════════════');
+  Future<void> _refreshTokenOnce() async {
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
+    final Uri endpoint = _endpoint('/auth/refresh/');
 
     try {
       final String? cookie = await AuthSessionStore.getStoredCookie();
@@ -493,16 +545,16 @@ class BackendAuthService implements AuthService {
         headers['Cookie'] = cookie;
       }
 
-      final http.Response response = await activeClient
-          .post(endpoint, headers: headers)
-          .timeout(const Duration(seconds: 20));
+      final http.Response response = await activeClient.post(
+        endpoint,
+        headers: headers,
+      );
+      AppDiagnostics.apiResponse('token refresh', response.statusCode);
 
       final Map<String, dynamic> body = _decodeBody(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final errorMsg = _messageFromErrorBody(body);
-        print('❌ REFRESH ERROR: Status ${response.statusCode}: $errorMsg');
-        throw AuthFailure(errorMsg);
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
       final String token =
@@ -524,19 +576,22 @@ class BackendAuthService implements AuthService {
         );
       }
 
-      AuthSessionStore.save(AuthSession(token: token, user: currentUser));
-      print('🔁 Token refreshed and persisted');
-    } on AuthFailure {
+      final String? refreshedCookie = response.headers['set-cookie'];
+      if (refreshedCookie != null && refreshedCookie.isNotEmpty) {
+        await AuthSessionStore.persistCookieHeader(refreshedCookie);
+      }
+      await AuthSessionStore.save(AuthSession(token: token, user: currentUser));
+    } on AppException {
+      await AuthSessionStore.clear();
       rethrow;
-    } catch (e, stackTrace) {
-      print('❌ Refresh token error: $e');
-      print('   Stack: $stackTrace');
-      throw const AuthFailure('Could not refresh access token.');
+    } catch (error) {
+      AppDiagnostics.apiFailure('token refresh', error.runtimeType);
+      await AuthSessionStore.clear();
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
       }
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
@@ -549,35 +604,23 @@ class BackendAuthService implements AuthService {
       throw const AuthFailure('Not logged in.');
     }
 
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/user/me/');
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 FETCH MY PROFILE');
-    print('📍 Full Endpoint: $endpoint');
-    print('═══════════════════════════════════════════════════════');
-
     try {
-      final http.Response response = await activeClient
-          .get(
-            endpoint,
-            headers: <String, String>{
-              'Accept': 'application/json',
-              'Authorization': 'Bearer $currentToken',
-            },
-          )
-          .timeout(const Duration(seconds: 20));
-
-      print('✅ Response received from backend');
-      print('   Status: ${response.statusCode}');
-      print('   Body: ${response.body}');
+      final http.Response response = await activeClient.get(
+        endpoint,
+        headers: <String, String>{
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $currentToken',
+        },
+      );
+      AppDiagnostics.apiResponse('profile fetch', response.statusCode);
 
       final Map<String, dynamic> body = _decodeBody(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final errorMsg = _messageFromErrorBody(body);
-        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
-        throw AuthFailure(errorMsg);
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
       final AuthUser fetched = AuthUser.fromJson(body);
@@ -588,19 +631,17 @@ class BackendAuthService implements AuthService {
         isVerified: fetched.isVerified,
         // role / shopName intentionally NOT overwritten — this endpoint doesn't return them.
       );
-      AuthSessionStore.updateUser(merged);
+      await AuthSessionStore.updateUser(merged);
       return merged;
-    } on AuthFailure {
+    } on AppException {
       rethrow;
-    } catch (e, stackTrace) {
-      print('❌ Fetch profile error: $e');
-      print('   Stack: $stackTrace');
-      throw const AuthFailure('Could not load profile details.');
+    } catch (error) {
+      AppDiagnostics.apiFailure('profile fetch', error.runtimeType);
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
       }
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
@@ -612,38 +653,25 @@ class BackendAuthService implements AuthService {
       throw const AuthFailure('Not logged in.');
     }
 
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/user/me/');
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 UPDATE MY PROFILE');
-    print('📍 Full Endpoint: $endpoint');
-    print('📦 Payload: $updates');
-    print('═══════════════════════════════════════════════════════');
-
     try {
-      final http.Response response = await activeClient
-          .patch(
-            endpoint,
-            headers: <String, String>{
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $currentToken',
-            },
-            body: jsonEncode(updates),
-          )
-          .timeout(const Duration(seconds: 20));
-
-      print('✅ Response received from backend');
-      print('   Status: ${response.statusCode}');
-      print('   Body: ${response.body}');
+      final http.Response response = await activeClient.patch(
+        endpoint,
+        headers: <String, String>{
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $currentToken',
+        },
+        body: jsonEncode(updates),
+      );
+      AppDiagnostics.apiResponse('profile update', response.statusCode);
 
       final Map<String, dynamic> body = _decodeBody(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final errorMsg = _messageFromErrorBody(body);
-        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
-        throw AuthFailure(errorMsg);
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
       final AuthUser? currentUser = AuthSessionStore.user;
@@ -653,19 +681,17 @@ class BackendAuthService implements AuthService {
         email: fetched.email.isNotEmpty ? fetched.email : null,
         phone: fetched.phone,
       );
-      AuthSessionStore.updateUser(merged);
+      await AuthSessionStore.updateUser(merged);
       return merged;
-    } on AuthFailure {
+    } on AppException {
       rethrow;
-    } catch (e, stackTrace) {
-      print('❌ Update profile error: $e');
-      print('   Stack: $stackTrace');
-      throw const AuthFailure('Could not update profile.');
+    } catch (error) {
+      AppDiagnostics.apiFailure('profile update', error.runtimeType);
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
       }
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
@@ -679,153 +705,113 @@ class BackendAuthService implements AuthService {
       throw const AuthFailure('Not logged in.');
     }
 
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/change-password/');
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 CHANGE PASSWORD');
-    print('📍 Full Endpoint: $endpoint');
-    print('═══════════════════════════════════════════════════════');
-
     try {
-      final http.Response response = await activeClient
-          .post(
-            endpoint,
-            headers: <String, String>{
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $currentToken',
-            },
-            body: jsonEncode(<String, dynamic>{
-              'current_password': currentPassword,
-              'new_password': newPassword,
-            }),
-          )
-          .timeout(const Duration(seconds: 20));
-
-      print('✅ Response received from backend');
-      print('   Status: ${response.statusCode}');
-      print('   Body: ${response.body}');
-
-      final Map<String, dynamic> body = _decodeBody(response.body);
+      final http.Response response = await activeClient.post(
+        endpoint,
+        headers: <String, String>{
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $currentToken',
+        },
+        body: jsonEncode(<String, dynamic>{
+          'current_password': currentPassword,
+          'new_password': newPassword,
+        }),
+      );
+      AppDiagnostics.apiResponse('password change', response.statusCode);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final errorMsg = _messageFromErrorBody(body);
-        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
-        throw AuthFailure(errorMsg);
+        throw ErrorMapper.fromHttpResponse(response);
       }
-    } on AuthFailure {
+    } on AppException {
       rethrow;
-    } catch (e, stackTrace) {
-      print('❌ Change password error: $e');
-      print('   Stack: $stackTrace');
-      throw const AuthFailure('Could not change password.');
+    } catch (error) {
+      AppDiagnostics.apiFailure('password change', error.runtimeType);
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
       }
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
   /// Logs out from all devices via POST /auth/logout-all/ and clears
   /// the local session — caller is responsible for navigating to login.
-  Future<void> logoutAllDevices() async {
+  Future<void> logoutAllDevices() {
+    return _logoutAllInFlight ??= _logoutAllDevicesOnce().whenComplete(() {
+      _logoutAllInFlight = null;
+    });
+  }
+
+  Future<void> _logoutAllDevicesOnce() async {
     final String? currentToken = AuthSessionStore.token;
     if (currentToken == null) {
+      await AuthSessionStore.clear();
       throw const AuthFailure('Not logged in.');
     }
 
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/logout-all/');
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 LOGOUT ALL DEVICES');
-    print('📍 Full Endpoint: $endpoint');
-    print('═══════════════════════════════════════════════════════');
-
     try {
-      final http.Response response = await activeClient
-          .post(
-            endpoint,
-            headers: <String, String>{
-              'Accept': 'application/json',
-              'Authorization': 'Bearer $currentToken',
-            },
-          )
-          .timeout(const Duration(seconds: 20));
-
-      print('✅ Response received from backend');
-      print('   Status: ${response.statusCode}');
-      print('   Body: ${response.body}');
-
-      final Map<String, dynamic> body = _decodeBody(response.body);
+      final http.Response response = await activeClient.post(
+        endpoint,
+        headers: <String, String>{
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $currentToken',
+        },
+      );
+      AppDiagnostics.apiResponse('logout all devices', response.statusCode);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final errorMsg = _messageFromErrorBody(body);
-        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
-        throw AuthFailure(errorMsg);
+        throw ErrorMapper.fromHttpResponse(response);
       }
-
-      AuthSessionStore.clear();
-    } on AuthFailure {
+    } on AppException {
       rethrow;
-    } catch (e, stackTrace) {
-      print('❌ Logout all error: $e');
-      print('   Stack: $stackTrace');
-      throw const AuthFailure('Could not log out of all devices.');
+    } catch (error) {
+      AppDiagnostics.apiFailure('logout all devices', error.runtimeType);
+      throw ErrorMapper.fromObject(error);
     } finally {
-      if (client == null) {
-        activeClient.close();
+      try {
+        await AuthSessionStore.clear();
+      } finally {
+        if (client == null) {
+          activeClient.close();
+        }
       }
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
   /// Requests a new verification email via POST /auth/resend-verification/.
   Future<void> resendVerificationEmail(String email) async {
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/resend-verification/');
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 RESEND VERIFICATION EMAIL');
-    print('📍 Full Endpoint: $endpoint');
-    print('═══════════════════════════════════════════════════════');
-
     try {
-      final http.Response response = await activeClient
-          .post(
-            endpoint,
-            headers: const <String, String>{
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(<String, dynamic>{'email': email}),
-          )
-          .timeout(const Duration(seconds: 20));
-
-      print('✅ Response received from backend');
-      print('   Status: ${response.statusCode}');
-      print('   Body: ${response.body}');
-
-      final Map<String, dynamic> body = _decodeBody(response.body);
+      final http.Response response = await activeClient.post(
+        endpoint,
+        headers: const <String, String>{
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode(<String, dynamic>{'email': email}),
+      );
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final errorMsg = _messageFromErrorBody(body);
-        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
-        throw AuthFailure(errorMsg);
+        throw ErrorMapper.fromHttpResponse(response);
       }
-    } on AuthFailure {
+    } on AppException {
       rethrow;
-    } catch (e, stackTrace) {
-      print('❌ Resend verification error: $e');
-      print('   Stack: $stackTrace');
-      throw const AuthFailure('Could not send verification email.');
+    } catch (error) {
+      AppDiagnostics.apiFailure('verification email', error.runtimeType);
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
       }
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
@@ -837,51 +823,35 @@ class BackendAuthService implements AuthService {
       throw const AuthFailure('Not logged in.');
     }
 
-    final http.Client activeClient = client ?? http.Client();
+    final http.Client activeClient = ApiHttpClient(client ?? http.Client());
     final Uri endpoint = _endpoint('/auth/delete-account/');
 
-    print('═══════════════════════════════════════════════════════');
-    print('🔵 DELETE ACCOUNT');
-    print('📍 Full Endpoint: $endpoint');
-    print('═══════════════════════════════════════════════════════');
-
     try {
-      final http.Response response = await activeClient
-          .post(
-            endpoint,
-            headers: <String, String>{
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $currentToken',
-            },
-            body: jsonEncode(<String, dynamic>{'password': password}),
-          )
-          .timeout(const Duration(seconds: 20));
-
-      print('✅ Response received from backend');
-      print('   Status: ${response.statusCode}');
-      print('   Body: ${response.body}');
+      final http.Response response = await activeClient.post(
+        endpoint,
+        headers: <String, String>{
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $currentToken',
+        },
+        body: jsonEncode(<String, dynamic>{'password': password}),
+      );
 
       // 204 No Content has no body to decode.
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final Map<String, dynamic> body = _decodeBody(response.body);
-        final errorMsg = _messageFromErrorBody(body);
-        print('❌ ERROR: Status ${response.statusCode}: $errorMsg');
-        throw AuthFailure(errorMsg);
+        throw ErrorMapper.fromHttpResponse(response);
       }
 
-      AuthSessionStore.clear();
-    } on AuthFailure {
+      await AuthSessionStore.clear();
+    } on AppException {
       rethrow;
-    } catch (e, stackTrace) {
-      print('❌ Delete account error: $e');
-      print('   Stack: $stackTrace');
-      throw const AuthFailure('Could not delete account.');
+    } catch (error) {
+      AppDiagnostics.apiFailure('account deletion', error.runtimeType);
+      throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {
         activeClient.close();
       }
-      print('═══════════════════════════════════════════════════════');
     }
   }
 
@@ -897,28 +867,11 @@ class BackendAuthService implements AuthService {
       return <String, dynamic>{};
     }
 
-    final Object? decoded = jsonDecode(body);
+    final Object? decoded = ErrorMapper.decodeJson(body);
     if (decoded is Map<String, dynamic>) {
       return decoded;
     }
 
     throw const FormatException('Expected a JSON object.');
-  }
-
-  String _messageFromErrorBody(Map<String, dynamic> body) {
-    final String? direct =
-        body['message']?.toString() ??
-        body['error']?.toString() ??
-        body['detail']?.toString();
-    if (direct != null) return direct;
-
-    // DRF validation errors look like {"field_name": ["error message"]}
-    for (final MapEntry<String, dynamic> entry in body.entries) {
-      final Object? value = entry.value;
-      if (value is List && value.isNotEmpty) {
-        return '${entry.key}: ${value.first}';
-      }
-    }
-    return 'Request failed. Please check your input.';
   }
 }
