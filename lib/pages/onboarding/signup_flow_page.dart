@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:shop_manager/pages/onboarding/VerifyEmailNoticePage.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
+import 'package:shop_manager/pages/onboarding/verify_email_notice_page.dart';
 import 'package:shop_manager/services/auth_service.dart';
 import 'package:shop_manager/theme/app_themes.dart';
+import 'package:shop_manager/pages/login.dart';
 
 class SignupFlowPage extends StatefulWidget {
-  const SignupFlowPage({super.key});
+  const SignupFlowPage({super.key, this.register});
+
+  final Future<AuthUser> Function(RegisterRequest request)? register;
 
   @override
   State<SignupFlowPage> createState() => _SignupFlowPageState();
@@ -16,6 +20,10 @@ class _SignupFlowPageState extends State<SignupFlowPage> {
   final PageController _pageController = PageController();
   final GlobalKey<FormState> _basicFormKey = GlobalKey<FormState>();
   final GlobalKey<FormState> _passwordFormKey = GlobalKey<FormState>();
+  final FocusNode _nameFocus = FocusNode();
+  final FocusNode _emailFocus = FocusNode();
+  final FocusNode _phoneFocus = FocusNode();
+  final FocusNode _passwordFocus = FocusNode();
 
   final TextEditingController _nameCtrl = TextEditingController();
 
@@ -29,19 +37,43 @@ class _SignupFlowPageState extends State<SignupFlowPage> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   String? _submitError;
+  Map<String, String> _fieldErrors = <String, String>{};
 
   @override
   void initState() {
     super.initState();
+    _nameCtrl.addListener(() => _clearFieldError('name'));
+    _emailCtrl.addListener(() => _clearFieldError('email'));
+    _phoneCtrl.addListener(() => _clearFieldError('phone_number'));
+    _passwordCtrl.addListener(() => _clearFieldError('password'));
     _passwordCtrl.addListener(_rebuild);
     _confirmCtrl.addListener(_rebuild);
   }
 
   void _rebuild() => setState(() {});
 
+  void _clearFieldError(String key) {
+    final List<String> keys = key == 'name'
+        ? <String>['name', 'first_name', 'last_name']
+        : key == 'phone_number'
+        ? <String>['phone_number', 'phone']
+        : <String>[key];
+    if (keys.any(_fieldErrors.containsKey) || _submitError != null) {
+      setState(() {
+        _fieldErrors = Map<String, String>.of(_fieldErrors)
+          ..removeWhere((String field, String value) => keys.contains(field));
+        _submitError = null;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _pageController.dispose();
+    _nameFocus.dispose();
+    _emailFocus.dispose();
+    _phoneFocus.dispose();
+    _passwordFocus.dispose();
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
@@ -107,7 +139,8 @@ class _SignupFlowPageState extends State<SignupFlowPage> {
   }
 
   void _next() {
-    if (_currentStep == 0 && !(_basicFormKey.currentState?.validate() ?? false)) {
+    if (_currentStep == 0 &&
+        !(_basicFormKey.currentState?.validate() ?? false)) {
       return;
     }
     if (_currentStep == 1) {
@@ -128,60 +161,152 @@ class _SignupFlowPageState extends State<SignupFlowPage> {
       Navigator.of(context).maybePop();
     }
   }
-Future<void> _submit() async {
-  setState(() {
-    _isLoading = true;
-    _submitError = null;
-  });
-  try {
-    final String fullName = _nameCtrl.text.trim();
-    final List<String> parts = fullName.split(RegExp(r'\s+'));
-    final String firstName = parts.first;
-    final String lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
 
-    final RegisterRequest req = RegisterRequest(
-      firstName: firstName,
-      lastName: lastName,
-      email: _emailCtrl.text.trim(),
-      password: _passwordCtrl.text,
-      phoneNumber: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
-    );
-    final BackendAuthService auth = BackendAuthService();
-    final AuthUser createdUser = await auth.register(req);
+  Future<void> _submit() async {
+    if (_isLoading) return;
+    setState(() {
+      _isLoading = true;
+      _submitError = null;
+      _fieldErrors = <String, String>{};
+    });
+    try {
+      final String fullName = _nameCtrl.text.trim();
+      final List<String> parts = fullName.split(RegExp(r'\s+'));
+      final String firstName = parts.first;
+      final String lastName = parts.length > 1
+          ? parts.sublist(1).join(' ')
+          : '';
 
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-  MaterialPageRoute<void>(
-    builder: (_) => VerifyEmailNoticePage(
-      email: createdUser.email,
-      password: _passwordCtrl.text,
-    ),
-  ),
-);
-  } on AuthFailure catch (e) {
-    setState(() => _submitError = e.message);
-  } catch (e) {
-    setState(() => _submitError = 'Registration failed. Please try again.');
-  } finally {
-    if (mounted) setState(() => _isLoading = false);
+      final RegisterRequest req = RegisterRequest(
+        firstName: firstName,
+        lastName: lastName,
+        email: _emailCtrl.text.trim(),
+        password: _passwordCtrl.text,
+        phoneNumber: _phoneCtrl.text.trim().isEmpty
+            ? null
+            : _phoneCtrl.text.trim(),
+      );
+      final AuthUser createdUser = await (widget.register ??
+          BackendAuthService().register)(req);
+
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => VerifyEmailNoticePage(
+            email: createdUser.email,
+            password: _passwordCtrl.text,
+          ),
+        ),
+      );
+    } on AppException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _submitError = safeUserMessage(error);
+        _fieldErrors = error.fieldErrors;
+      });
+      _focusFirstInvalidField();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _submitError = 'Registration failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
-}
+
+  Future<void> _focusFirstInvalidField() async {
+    FocusNode? focus;
+    int targetStep = 0;
+    for (final String key in _fieldErrors.keys) {
+      if (key == 'name' || key == 'first_name' || key == 'last_name') {
+        focus = _nameFocus;
+        break;
+      }
+      if (key == 'email') {
+        focus = _emailFocus;
+        break;
+      }
+      if (key == 'phone' || key == 'phone_number') {
+        focus = _phoneFocus;
+        break;
+      }
+      if (key == 'password') {
+        focus = _passwordFocus;
+        targetStep = 1;
+        break;
+      }
+    }
+    if (focus == null) return;
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    if (_currentStep != targetStep) {
+      setState(() => _currentStep = targetStep);
+      await _pageController.animateToPage(
+        targetStep,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+      if (!mounted) return;
+    }
+    focus.requestFocus();
+    final BuildContext? fieldContext = focus.context;
+    if (fieldContext != null && fieldContext.mounted) {
+      await Scrollable.ensureVisible(fieldContext);
+    }
+  }
+
+  bool get _hasDuplicateEmail =>
+      (_fieldErrors['email'] ?? '').toLowerCase().contains('already exists');
+
+  Future<void> _useDifferentEmail() async {
+    await _goToStepForField('email');
+    _emailFocus.requestFocus();
+    _emailCtrl.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _emailCtrl.text.length,
+    );
+  }
+
+  Future<void> _goToStepForField(String field) async {
+    final int target = field == 'password' ? 1 : 0;
+    if (_currentStep != target) {
+      await _pageController.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+      if (mounted) setState(() => _currentStep = target);
+    }
+  }
+
+  void _openLogin() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LoginPage(initialIdentifier: _emailCtrl.text.trim()),
+      ),
+    );
+  }
+
   // ── Build ────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
 
     final InputDecorationTheme inputTheme = InputDecorationTheme(
       filled: true,
       fillColor: scheme.onPrimary.withValues(alpha: 0.04),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      labelStyle: AppThemes.poppins(context,
-          fontSize: 12, fontWeight: FontWeight.w500,
-          color: scheme.onSurface.withValues(alpha: 0.60)),
+      labelStyle: AppThemes.poppins(
+        context,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: scheme.onSurface.withValues(alpha: 0.60),
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14)),
@@ -256,7 +381,11 @@ Future<void> _submit() async {
               Expanded(
                 child: Text(
                   'Create your shop owner account',
-                  style: AppThemes.poppins(context, fontSize: 17, fontWeight: FontWeight.w700),
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -285,12 +414,16 @@ Future<void> _submit() async {
                       const SizedBox(height: 6),
                       Text(
                         stepLabels[i],
-                        style: AppThemes.poppins(context,
-                            fontSize: 10,
-                            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                            color: active
-                                ? scheme.primary
-                                : scheme.onSurface.withValues(alpha: 0.45)),
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 10,
+                          fontWeight: active
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: active
+                              ? scheme.primary
+                              : scheme.onSurface.withValues(alpha: 0.45),
+                        ),
                       ),
                     ],
                   ),
@@ -319,22 +452,30 @@ Future<void> _submit() async {
           children: <Widget>[
             TextFormField(
               controller: _nameCtrl,
+              focusNode: _nameFocus,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Full name',
                 prefixIcon: Icon(Icons.badge_outlined),
+                errorText:
+                    _fieldErrors['name'] ??
+                    _fieldErrors['first_name'] ??
+                    _fieldErrors['last_name'],
               ),
-              validator: (String? v) =>
-                  (v == null || v.trim().length < 2) ? 'Enter your full name' : null,
+              validator: (String? v) => (v == null || v.trim().length < 2)
+                  ? 'Enter your full name'
+                  : null,
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _emailCtrl,
+              focusNode: _emailFocus,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Email address',
                 prefixIcon: Icon(Icons.alternate_email_rounded),
+                errorText: _fieldErrors['email'],
               ),
               validator: (String? v) {
                 final String value = v?.trim() ?? '';
@@ -344,15 +485,43 @@ Future<void> _submit() async {
                 return null;
               },
             ),
+            if (_hasDuplicateEmail) ...<Widget>[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: <Widget>[
+                  TextButton(
+                    onPressed: _openLogin,
+                    child: const Text('Log in'),
+                  ),
+                  TextButton(
+                    onPressed: _useDifferentEmail,
+                    child: const Text('Use a different email'),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             TextFormField(
               controller: _phoneCtrl,
+              focusNode: _phoneFocus,
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Phone number (optional)',
                 prefixIcon: Icon(Icons.phone_outlined),
+                errorText:
+                    _fieldErrors['phone_number'] ?? _fieldErrors['phone'],
               ),
+              validator: (String? value) {
+                final String phone = value?.trim() ?? '';
+                if (phone.isNotEmpty &&
+                    !RegExp(r'^\+?[0-9][0-9\s()-]{6,19}$').hasMatch(phone)) {
+                  return 'Enter a valid phone number.';
+                }
+                return null;
+              },
             ),
           ],
         ),
@@ -375,16 +544,21 @@ Future<void> _submit() async {
           children: <Widget>[
             TextFormField(
               controller: _passwordCtrl,
+              focusNode: _passwordFocus,
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: 'Password',
+                errorText: _fieldErrors['password'],
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
-                  icon: Icon(_obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined),
-                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
                 ),
               ),
               validator: (String? v) =>
@@ -400,17 +574,24 @@ Future<void> _submit() async {
                       child: LinearProgressIndicator(
                         value: _passwordStrength / 4,
                         minHeight: 5,
-                        backgroundColor: scheme.onSurface.withValues(alpha: 0.10),
-                        valueColor: AlwaysStoppedAnimation<Color>(_passwordStrengthColor),
+                        backgroundColor: scheme.onSurface.withValues(
+                          alpha: 0.10,
+                        ),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          _passwordStrengthColor,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     _passwordStrengthLabel,
-                    style: AppThemes.poppins(context,
-                        fontSize: 10, fontWeight: FontWeight.w700,
-                        color: _passwordStrengthColor),
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: _passwordStrengthColor,
+                    ),
                   ),
                 ],
               ),
@@ -424,10 +605,13 @@ Future<void> _submit() async {
                 labelText: 'Confirm password',
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
-                  icon: Icon(_obscureConfirm
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined),
-                  onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                  icon: Icon(
+                    _obscureConfirm
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscureConfirm = !_obscureConfirm),
                 ),
               ),
               validator: (String? v) {
@@ -441,7 +625,9 @@ Future<void> _submit() async {
               Row(
                 children: <Widget>[
                   Icon(
-                    _passwordsMatch ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                    _passwordsMatch
+                        ? Icons.check_circle_rounded
+                        : Icons.cancel_rounded,
                     size: 15,
                     color: _passwordsMatch
                         ? const Color(0xFF1B8F4D)
@@ -449,12 +635,17 @@ Future<void> _submit() async {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    _passwordsMatch ? 'Passwords match' : "Passwords don't match yet",
-                    style: AppThemes.poppins(context,
-                        fontSize: 11, fontWeight: FontWeight.w600,
-                        color: _passwordsMatch
-                            ? const Color(0xFF1B8F4D)
-                            : scheme.onSurface.withValues(alpha: 0.5)),
+                    _passwordsMatch
+                        ? 'Passwords match'
+                        : "Passwords don't match yet",
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _passwordsMatch
+                          ? const Color(0xFF1B8F4D)
+                          : scheme.onSurface.withValues(alpha: 0.5),
+                    ),
                   ),
                 ],
               ),
@@ -474,24 +665,46 @@ Future<void> _submit() async {
         context,
         icon: Icons.fact_check_outlined,
         title: 'Review your details',
-        subtitle: "Make sure everything's correct before creating your account.",
+        subtitle:
+            "Make sure everything's correct before creating your account.",
         children: <Widget>[
-          _reviewRow(context, scheme,
-              icon: Icons.badge_outlined, label: 'Full name',
-              value: _nameCtrl.text.trim(), stepToEdit: 0),
+          _reviewRow(
+            context,
+            scheme,
+            icon: Icons.badge_outlined,
+            label: 'Full name',
+            value: _nameCtrl.text.trim(),
+            stepToEdit: 0,
+          ),
           const Divider(height: 22),
-          _reviewRow(context, scheme,
-              icon: Icons.alternate_email_rounded, label: 'Email',
-              value: _emailCtrl.text.trim(), stepToEdit: 0),
+          _reviewRow(
+            context,
+            scheme,
+            icon: Icons.alternate_email_rounded,
+            label: 'Email',
+            value: _emailCtrl.text.trim(),
+            stepToEdit: 0,
+          ),
           const Divider(height: 22),
-          _reviewRow(context, scheme,
-              icon: Icons.phone_outlined, label: 'Phone',
-              value: _phoneCtrl.text.trim().isEmpty ? 'Not provided' : _phoneCtrl.text.trim(),
-              stepToEdit: 0),
+          _reviewRow(
+            context,
+            scheme,
+            icon: Icons.phone_outlined,
+            label: 'Phone',
+            value: _phoneCtrl.text.trim().isEmpty
+                ? 'Not provided'
+                : _phoneCtrl.text.trim(),
+            stepToEdit: 0,
+          ),
           const Divider(height: 22),
-          _reviewRow(context, scheme,
-              icon: Icons.lock_outline_rounded, label: 'Password',
-              value: '•' * _passwordCtrl.text.length, stepToEdit: 1),
+          _reviewRow(
+            context,
+            scheme,
+            icon: Icons.lock_outline_rounded,
+            label: 'Password',
+            value: '•' * _passwordCtrl.text.length,
+            stepToEdit: 1,
+          ),
           if (_submitError != null) ...<Widget>[
             const SizedBox(height: 18),
             Container(
@@ -499,18 +712,27 @@ Future<void> _submit() async {
               decoration: BoxDecoration(
                 color: const Color(0xFFC62828).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFC62828).withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: const Color(0xFFC62828).withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: <Widget>[
-                  const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFFC62828)),
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    size: 18,
+                    color: Color(0xFFC62828),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _submitError!,
-                      style: AppThemes.poppins(context,
-                          fontSize: 12, fontWeight: FontWeight.w600,
-                          color: const Color(0xFFC62828)),
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFC62828),
+                      ),
                     ),
                   ),
                 ],
@@ -548,14 +770,21 @@ Future<void> _submit() async {
             children: <Widget>[
               Text(
                 label,
-                style: AppThemes.poppins(context,
-                    fontSize: 10, fontWeight: FontWeight.w600,
-                    color: scheme.onSurface.withValues(alpha: 0.55)),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface.withValues(alpha: 0.55),
+                ),
               ),
               const SizedBox(height: 2),
               Text(
                 value,
-                style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
@@ -564,7 +793,11 @@ Future<void> _submit() async {
           onPressed: () => _goToStep(stepToEdit),
           child: Text(
             'Edit',
-            style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w700),
+            style: AppThemes.poppins(
+              context,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
@@ -614,15 +847,24 @@ Future<void> _submit() async {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(title,
-                        style: AppThemes.poppins(context,
-                            fontSize: 15, fontWeight: FontWeight.w700)),
+                    Text(
+                      title,
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(subtitle,
-                        style: AppThemes.poppins(context,
-                            fontSize: 11,
-                            color: scheme.onSurface.withValues(alpha: 0.55),
-                            fontWeight: FontWeight.w500)),
+                    Text(
+                      subtitle,
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 11,
+                        color: scheme.onSurface.withValues(alpha: 0.55),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -662,11 +904,17 @@ Future<void> _submit() async {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 15),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  child: Text('Back',
-                      style: AppThemes.poppins(context,
-                          fontSize: 13, fontWeight: FontWeight.w700)),
+                  child: Text(
+                    'Back',
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             if (_currentStep > 0) const SizedBox(width: 12),
@@ -677,21 +925,26 @@ Future<void> _submit() async {
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: _isLoading
                     ? SizedBox(
                         height: 18,
                         width: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: scheme.onPrimary),
+                          strokeWidth: 2,
+                          color: scheme.onPrimary,
+                        ),
                       )
                     : Text(
                         isLastStep ? 'Create account' : 'Continue',
-                        style: AppThemes.poppins(context,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onPrimary),
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onPrimary,
+                        ),
                       ),
               ),
             ),

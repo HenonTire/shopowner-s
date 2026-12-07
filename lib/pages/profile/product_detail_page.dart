@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shop_manager/models/product.dart';
 import 'package:shop_manager/pages/add_product_page.dart';
@@ -7,14 +8,11 @@ import 'package:shop_manager/services/product_repository.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 
 class ProductDetailPage extends ConsumerStatefulWidget {
-  const ProductDetailPage({
-    super.key,
-    required this.product,
-  });
+  const ProductDetailPage({super.key, required this.product});
 
   final Product product;
 
-   @override
+  @override
   ConsumerState<ProductDetailPage> createState() => _ProductDetailPageState();
 }
 
@@ -44,7 +42,9 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
 
     // Uses availableStock everywhere for display — for dropship/imported
@@ -61,8 +61,8 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         ? _p.media.map((ProductMedia m) => m.file).toList()
         : <String>[_p.imageUrl];
 
-    final String displayImage = imageUrls.isNotEmpty &&
-            _selectedMediaIndex < imageUrls.length
+    final String displayImage =
+        imageUrls.isNotEmpty && _selectedMediaIndex < imageUrls.length
         ? imageUrls[_selectedMediaIndex]
         : _p.imageUrl;
 
@@ -81,19 +81,25 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
             children: <Widget>[
-
               // ── Header ─────────────────────────────────────────────────────
               Row(
                 children: <Widget>[
                   IconButton(
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                    ),
                   ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
                       'Product Detail',
-                      style: AppThemes.poppins(context, fontSize: 16, fontWeight: FontWeight.w700),
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   if (_p.isActive)
@@ -109,8 +115,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                             height: 25,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Icon(Icons.delete_outline_rounded,
-                            size: 25, color: Colors.red.shade600),
+                        : Icon(
+                            Icons.delete_outline_rounded,
+                            size: 25,
+                            color: Colors.red.shade600,
+                          ),
                     tooltip: 'Delete product',
                   ),
                 ],
@@ -123,14 +132,17 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                 child: Column(
                   children: <Widget>[
                     ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(16),
+                      ),
                       child: AspectRatio(
                         aspectRatio: 16 / 9,
                         child: displayImage.isNotEmpty
                             ? Image.network(
                                 displayImage,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _imagePlaceholder(scheme),
+                                errorBuilder: (_, __, ___) =>
+                                    _imagePlaceholder(scheme),
                               )
                             : _imagePlaceholder(scheme),
                       ),
@@ -143,11 +155,13 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: imageUrls.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(width: 8),
                             itemBuilder: (BuildContext context, int i) {
                               final bool selected = i == _selectedMediaIndex;
                               return GestureDetector(
-                                onTap: () => setState(() => _selectedMediaIndex = i),
+                                onTap: () =>
+                                    setState(() => _selectedMediaIndex = i),
                                 child: Container(
                                   width: 52,
                                   height: 52,
@@ -156,7 +170,9 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                     border: Border.all(
                                       color: selected
                                           ? scheme.primary
-                                          : scheme.onSurface.withValues(alpha: 0.14),
+                                          : scheme.onSurface.withValues(
+                                              alpha: 0.14,
+                                            ),
                                       width: selected ? 2 : 1,
                                     ),
                                   ),
@@ -166,9 +182,14 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                       imageUrls[i],
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => Container(
-                                        color: scheme.primary.withValues(alpha: 0.08),
-                                        child: Icon(Icons.image_outlined,
-                                            size: 20, color: scheme.primary),
+                                        color: scheme.primary.withValues(
+                                          alpha: 0.08,
+                                        ),
+                                        child: Icon(
+                                          Icons.image_outlined,
+                                          size: 20,
+                                          color: scheme.primary,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -196,21 +217,34 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                         Expanded(
                           child: Text(
                             _p.name,
-                            style: AppThemes.poppins(context, fontSize: 18, fontWeight: FontWeight.w700),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: stockColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: stockColor.withValues(alpha: 0.34)),
+                            border: Border.all(
+                              color: stockColor.withValues(alpha: 0.34),
+                            ),
                           ),
                           child: Text(
                             _stockLabel(_p.availableStock),
-                            style: AppThemes.poppins(context, fontSize: 10,
-                                fontWeight: FontWeight.w700, color: stockColor),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: stockColor,
+                            ),
                           ),
                         ),
                       ],
@@ -219,23 +253,32 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                       const SizedBox(height: 4),
                       Text(
                         'SKU: ${_p.sku}',
-                        style: AppThemes.poppins(context, fontSize: 10,
-                            color: scheme.onSurface.withValues(alpha: 0.50),
-                            fontWeight: FontWeight.w500),
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 10,
+                          color: scheme.onSurface.withValues(alpha: 0.50),
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                     if (_p.category != null) ...<Widget>[
                       const SizedBox(height: 4),
                       Row(
                         children: <Widget>[
-                          Icon(Icons.category_outlined, size: 13,
-                              color: scheme.onSurface.withValues(alpha: 0.50)),
+                          Icon(
+                            Icons.category_outlined,
+                            size: 13,
+                            color: scheme.onSurface.withValues(alpha: 0.50),
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             _p.category!,
-                            style: AppThemes.poppins(context, fontSize: 10,
-                                color: scheme.onSurface.withValues(alpha: 0.58),
-                                fontWeight: FontWeight.w600),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 10,
+                              color: scheme.onSurface.withValues(alpha: 0.58),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -244,43 +287,54 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                       const SizedBox(height: 10),
                       Text(
                         _p.description,
-                        style: AppThemes.poppins(context, fontSize: 12,
-                            color: scheme.onSurface.withValues(alpha: 0.72),
-                            fontWeight: FontWeight.w500),
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 12,
+                          color: scheme.onSurface.withValues(alpha: 0.72),
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 14),
                     Row(
                       children: <Widget>[
                         Expanded(
-                          child: _metricTile(context,
-                              label: 'Unit Price',
-                              value: _money(_p.price),
-                              color: scheme.primary),
+                          child: _metricTile(
+                            context,
+                            label: 'Unit Price',
+                            value: _money(_p.price),
+                            color: scheme.primary,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: _metricTile(context,
-                              label: 'Stock',
-                              value: '${_p.availableStock} units',
-                              color: stockColor),
+                          child: _metricTile(
+                            context,
+                            label: 'Stock',
+                            value: '${_p.availableStock} units',
+                            color: stockColor,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: _metricTile(context,
-                              label: 'Stock Value',
-                              value: _money(stockValue),
-                              color: const Color(0xFF1B8F4D)),
+                          child: _metricTile(
+                            context,
+                            label: 'Stock Value',
+                            value: _money(stockValue),
+                            color: const Color(0xFF1B8F4D),
+                          ),
                         ),
                       ],
                     ),
                     if (_p.averageRating != null) ...<Widget>[
                       const SizedBox(height: 8),
-                      _metricTile(context,
-                          label: 'Rating',
-                          value:
-                              '${_p.averageRating!.toStringAsFixed(1)} ★  (${_p.reviewsCount} reviews)',
-                          color: const Color(0xFFE09B18)),
+                      _metricTile(
+                        context,
+                        label: 'Rating',
+                        value:
+                            '${_p.averageRating!.toStringAsFixed(1)} ★  (${_p.reviewsCount} reviews)',
+                        color: const Color(0xFFE09B18),
+                      ),
                     ],
                   ],
                 ),
@@ -293,21 +347,31 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      _sectionTitle(context, 'Specifications', Icons.straighten_rounded),
+                      _sectionTitle(
+                        context,
+                        'Specifications',
+                        Icons.straighten_rounded,
+                      ),
                       const SizedBox(height: 10),
                       Row(
                         children: <Widget>[
                           if (_p.weight != null)
                             Expanded(
-                              child: _specTile(context,
-                                  label: 'Weight', value: '${_p.weight} kg'),
+                              child: _specTile(
+                                context,
+                                label: 'Weight',
+                                value: '${_p.weight} kg',
+                              ),
                             ),
                           if (_p.weight != null && _p.dimensions != null)
                             const SizedBox(width: 8),
                           if (_p.dimensions != null)
                             Expanded(
-                              child: _specTile(context,
-                                  label: 'Dimensions', value: _p.dimensions!),
+                              child: _specTile(
+                                context,
+                                label: 'Dimensions',
+                                value: _p.dimensions!,
+                              ),
                             ),
                         ],
                       ),
@@ -323,7 +387,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      _sectionTitle(context, 'Tags', Icons.label_outline_rounded),
+                      _sectionTitle(
+                        context,
+                        'Tags',
+                        Icons.label_outline_rounded,
+                      ),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 6,
@@ -331,19 +399,24 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                         children: _p.tags.map((String tag) {
                           return Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
                             decoration: BoxDecoration(
                               color: scheme.primary.withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(
-                                  color: scheme.primary.withValues(alpha: 0.20)),
+                                color: scheme.primary.withValues(alpha: 0.20),
+                              ),
                             ),
                             child: Text(
                               '#$tag',
-                              style: AppThemes.poppins(context,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.primary),
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.primary,
+                              ),
                             ),
                           );
                         }).toList(),
@@ -369,7 +442,8 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                             color: scheme.primary.withValues(alpha: 0.04),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                                color: scheme.primary.withValues(alpha: 0.12)),
+                              color: scheme.primary.withValues(alpha: 0.12),
+                            ),
                           ),
                           child: Row(
                             children: <Widget>[
@@ -379,21 +453,28 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                   children: <Widget>[
                                     Text(
                                       v.variantName,
-                                      style: AppThemes.poppins(context,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700),
+                                      style: AppThemes.poppins(
+                                        context,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                     if (v.attributes.isNotEmpty)
                                       Text(
                                         v.attributes.entries
-                                            .map((MapEntry<String, String> e) =>
-                                                '${e.key}: ${e.value}')
+                                            .map(
+                                              (MapEntry<String, String> e) =>
+                                                  '${e.key}: ${e.value}',
+                                            )
                                             .join('  •  '),
-                                        style: AppThemes.poppins(context,
-                                            fontSize: 10,
-                                            color: scheme.onSurface
-                                                .withValues(alpha: 0.58),
-                                            fontWeight: FontWeight.w500),
+                                        style: AppThemes.poppins(
+                                          context,
+                                          fontSize: 10,
+                                          color: scheme.onSurface.withValues(
+                                            alpha: 0.58,
+                                          ),
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                       ),
                                   ],
                                 ),
@@ -403,17 +484,21 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                 children: <Widget>[
                                   Text(
                                     _money(v.price),
-                                    style: AppThemes.poppins(context,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: scheme.primary),
+                                    style: AppThemes.poppins(
+                                      context,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: scheme.primary,
+                                    ),
                                   ),
                                   Text(
                                     '${v.availableStock} units',
-                                    style: AppThemes.poppins(context,
-                                        fontSize: 10,
-                                        color: _stockColor(v.availableStock),
-                                        fontWeight: FontWeight.w600),
+                                    style: AppThemes.poppins(
+                                      context,
+                                      fontSize: 10,
+                                      color: _stockColor(v.availableStock),
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -438,27 +523,39 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     _sectionTitle(
-                        context, 'Restock ', Icons.inventory_2_outlined),
+                      context,
+                      'Restock ',
+                      Icons.inventory_2_outlined,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       'Adjust restock quantity to estimate new inventory value.',
-                      style: AppThemes.poppins(context, fontSize: 11,
-                          color: scheme.onSurface.withValues(alpha: 0.58),
-                          fontWeight: FontWeight.w500),
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 11,
+                        color: scheme.onSurface.withValues(alpha: 0.58),
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Row(
                       children: <Widget>[
                         OutlinedButton(
-                          onPressed: () => setState(() =>
-                              _restockAmount = (_restockAmount - 1).clamp(0, 500)),
+                          onPressed: () => setState(
+                            () => _restockAmount = (_restockAmount - 1).clamp(
+                              0,
+                              500,
+                            ),
+                          ),
                           child: const Icon(Icons.remove_rounded, size: 18),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
                               color: scheme.onSurface.withValues(alpha: 0.04),
                               borderRadius: BorderRadius.circular(12),
@@ -466,15 +563,22 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                             child: Text(
                               '+$_restockAmount units',
                               textAlign: TextAlign.center,
-                              style: AppThemes.poppins(context,
-                                  fontSize: 13, fontWeight: FontWeight.w700),
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton(
-                          onPressed: () => setState(() =>
-                              _restockAmount = (_restockAmount + 1).clamp(0, 500)),
+                          onPressed: () => setState(
+                            () => _restockAmount = (_restockAmount + 1).clamp(
+                              0,
+                              500,
+                            ),
+                          ),
                           child: const Icon(Icons.add_rounded, size: 18),
                         ),
                       ],
@@ -493,19 +597,23 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     Row(
                       children: <Widget>[
                         Expanded(
-                          child: _metricTile(context,
-                              label: 'After Restock',
-                              value: '$projectedStock units',
-                              color: scheme.primary),
+                          child: _metricTile(
+                            context,
+                            label: 'After Restock',
+                            value: '$projectedStock units',
+                            color: scheme.primary,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: _metricTile(context,
-                              label: 'Projected Value',
-                              value: _money(projectedValue),
-                              color: projectedValue >= stockValue
-                                  ? const Color(0xFF1B8F4D)
-                                  : const Color(0xFFC62828)),
+                          child: _metricTile(
+                            context,
+                            label: 'Projected Value',
+                            value: _money(projectedValue),
+                            color: projectedValue >= stockValue
+                                ? const Color(0xFF1B8F4D)
+                                : const Color(0xFFC62828),
+                          ),
                         ),
                       ],
                     ),
@@ -516,63 +624,73 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
 
               // ── Actions ─────────────────────────────────────────────────────
               // ── Actions ─────────────────────────────────────────────────────
-if (!_p.isImported)
-  Row(
-    children: <Widget>[
-      Expanded(
-        child: OutlinedButton.icon(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => AddProductPage(
-                  existingProduct: _p,
-                  onProductSaved: () {
-                    Navigator.of(context).pop(); // close AddProductPage
-                    Navigator.of(context).pop(); // close ProductDetailPage → back to Home
-                  },
+              if (!_p.isImported)
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => AddProductPage(
+                                existingProduct: _p,
+                                onProductSaved: () {
+                                  Navigator.of(
+                                    context,
+                                  ).pop(); // close AddProductPage
+                                  Navigator.of(
+                                    context,
+                                  ).pop(); // close ProductDetailPage → back to Home
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.edit_outlined, size: 12),
+                        label: Text(
+                          'Edit Product',
+                          style: AppThemes.poppins(
+                            context,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        onPressed: (_restockAmount <= 0 || _isRestocking)
+                            ? null
+                            : _submitRestock,
+                        icon: _isRestocking
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.add_box_outlined, size: 16),
+                        label: Text(
+                          _isRestocking ? 'Updating…' : 'Update Stock',
+                          style: AppThemes.poppins(
+                            context,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            );
-          },
-          icon: const Icon(Icons.edit_outlined, size: 12),
-          label: Text(
-            'Edit Product',
-            style: AppThemes.poppins(context,
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.primary),
+            ],
           ),
         ),
       ),
-      const SizedBox(width: 8),
-      Expanded(
-        flex: 2,
-        child: ElevatedButton.icon(
-          onPressed: (_restockAmount <= 0 || _isRestocking) ? null : _submitRestock,
-          icon: _isRestocking
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.add_box_outlined, size: 16),
-          label: Text(
-            _isRestocking ? 'Updating…' : 'Update Stock',
-            style: AppThemes.poppins(context,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.onPrimary),
-          ),
-        ),
-      ),
-    ],
-  ),
-                ],
-              ),
-            
-          ),
-        ),
-      
     );
   }
 
@@ -612,7 +730,9 @@ if (!_p.isImported)
     setState(() => _isRestocking = true);
     try {
       final BackendProductRepository repo = BackendProductRepository();
-      final String? variantId = _p.variants.isNotEmpty ? _p.variants.first.id : null;
+      final String? variantId = _p.variants.isNotEmpty
+          ? _p.variants.first.id
+          : null;
       final Product updated = await repo.restockProduct(
         _p.id,
         variantId: variantId,
@@ -620,11 +740,13 @@ if (!_p.isImported)
       );
       if (!mounted) return;
       ref.invalidate(productsProvider);
-      _snack('Restocked +$_restockAmount units. New stock: ${updated.availableStock}.');
+      _snack(
+        'Restocked +$_restockAmount units. New stock: ${updated.availableStock}.',
+      );
       setState(() => _restockAmount = 0);
     } catch (e) {
       if (!mounted) return;
-      _snack('Restock failed: $e');
+      _snack(safeUserMessage(e));
     } finally {
       if (mounted) setState(() => _isRestocking = false);
     }
@@ -642,7 +764,7 @@ if (!_p.isImported)
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      _snack('Failed to delete: $e');
+      _snack(safeUserMessage(e));
     } finally {
       if (mounted) setState(() => _isDeleting = false);
     }
@@ -652,11 +774,15 @@ if (!_p.isImported)
     final ColorScheme scheme = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg,
-            style: AppThemes.poppins(context,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: scheme.onInverseSurface)),
+        content: Text(
+          msg,
+          style: AppThemes.poppins(
+            context,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: scheme.onInverseSurface,
+          ),
+        ),
         backgroundColor: scheme.inverseSurface,
       ),
     );
@@ -698,7 +824,11 @@ if (!_p.isImported)
         const SizedBox(width: 8),
         Text(
           title,
-          style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
     );
@@ -714,8 +844,12 @@ if (!_p.isImported)
       ),
       child: Text(
         label,
-        style: AppThemes.poppins(context,
-            fontSize: 10, fontWeight: FontWeight.w700, color: color),
+        style: AppThemes.poppins(
+          context,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
       ),
     );
   }
@@ -738,26 +872,35 @@ if (!_p.isImported)
         children: <Widget>[
           Text(
             label,
-            style: AppThemes.poppins(context,
-                fontSize: 9,
-                color: scheme.onSurface.withValues(alpha: 0.56),
-                fontWeight: FontWeight.w600),
+            style: AppThemes.poppins(
+              context,
+              fontSize: 9,
+              color: scheme.onSurface.withValues(alpha: 0.56),
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 3),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppThemes.poppins(context,
-                fontSize: 11, color: color, fontWeight: FontWeight.w700),
+            style: AppThemes.poppins(
+              context,
+              fontSize: 11,
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _specTile(BuildContext context,
-      {required String label, required String value}) {
+  Widget _specTile(
+    BuildContext context, {
+    required String label,
+    required String value,
+  }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(10),
@@ -771,16 +914,21 @@ if (!_p.isImported)
         children: <Widget>[
           Text(
             label,
-            style: AppThemes.poppins(context,
-                fontSize: 9,
-                color: scheme.onSurface.withValues(alpha: 0.56),
-                fontWeight: FontWeight.w600),
+            style: AppThemes.poppins(
+              context,
+              fontSize: 9,
+              color: scheme.onSurface.withValues(alpha: 0.56),
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 3),
           Text(
             value,
-            style: AppThemes.poppins(context,
-                fontSize: 12, fontWeight: FontWeight.w700),
+            style: AppThemes.poppins(
+              context,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -791,8 +939,11 @@ if (!_p.isImported)
     return Container(
       color: scheme.primary.withValues(alpha: 0.08),
       alignment: Alignment.center,
-      child: Icon(Icons.image_not_supported_outlined,
-          color: scheme.primary, size: 36),
+      child: Icon(
+        Icons.image_not_supported_outlined,
+        color: scheme.primary,
+        size: 36,
+      ),
     );
   }
 }

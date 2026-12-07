@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 import 'package:shop_manager/models/supplier_models.dart';
 import 'package:shop_manager/pages/onboarding/product_tutorial_overlay.dart';
 import 'package:shop_manager/providers/supplier_providers.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/models/product.dart';
 import 'package:shop_manager/services/product_repository.dart';
+import 'package:shop_manager/widgets/refresh_error_listener.dart';
 
 class SuppliersPage extends ConsumerWidget {
   const SuppliersPage({super.key});
@@ -20,6 +22,12 @@ class SuppliersPage extends ConsumerWidget {
     final Color bgBottom = scheme.surface;
     final AsyncValue<SupplierDashboardData> dashboardAsync = ref.watch(
       supplierDashboardProvider,
+    );
+    listenForRefreshFailure(
+      ref,
+      context,
+      supplierDashboardProvider,
+      () => ref.invalidate(supplierDashboardProvider),
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -67,13 +75,29 @@ class SuppliersPage extends ConsumerWidget {
                 children: [
                   _SupplierOverviewCard(data: data),
                   const SizedBox(height: 20),
-                  
+
                   _SectionHeader(
                     title: 'All Suppliers',
                     actionLabel:
                         '${data.trustedSuppliers.length + data.marketSuppliers.length} listed',
                   ),
                   const SizedBox(height: 10),
+                  if (data.trustedSuppliers.isEmpty &&
+                      data.marketSuppliers.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color:
+                              scheme.outlineVariant.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: const Text(
+                        'No suppliers yet. Browse suppliers to import products and set your own price.',
+                      ),
+                    ),
                   ...data.trustedSuppliers.map((SupplierTrustedItem supplier) {
                     return _TrustedSupplierTile(
                       supplier: supplier,
@@ -142,11 +166,13 @@ class SuppliersPage extends ConsumerWidget {
               ),
             );
           },
+          skipError: true,
         ),
       ),
     );
   }
 }
+
 class SupplierProductDetailPage extends StatelessWidget {
   const SupplierProductDetailPage({
     super.key,
@@ -163,7 +189,9 @@ class SupplierProductDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
     final Color mutedTextColor = _mutedTextColor(context);
 
@@ -196,14 +224,20 @@ class SupplierProductDetailPage extends StatelessWidget {
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Container(
                           color: scheme.primary.withValues(alpha: 0.08),
-                          child: Icon(Icons.image_not_supported_outlined,
-                              color: scheme.primary, size: 36),
+                          child: Icon(
+                            Icons.image_not_supported_outlined,
+                            color: scheme.primary,
+                            size: 36,
+                          ),
                         ),
                       )
                     : Container(
                         color: scheme.primary.withValues(alpha: 0.08),
-                        child: Icon(Icons.inventory_2_rounded,
-                            color: scheme.primary, size: 36),
+                        child: Icon(
+                          Icons.inventory_2_rounded,
+                          color: scheme.primary,
+                          size: 36,
+                        ),
                       ),
               ),
             ),
@@ -211,10 +245,20 @@ class SupplierProductDetailPage extends StatelessWidget {
             _InfoPanel(
               title: 'Product Info',
               children: <Widget>[
-                _DetailRow(title: 'Price', value: 'ETB ${product.price.toStringAsFixed(2)}'),
-                if (product.sku != null) _DetailRow(title: 'SKU', value: product.sku!),
-                if (product.category != null) _DetailRow(title: 'Category', value: product.category!),
-                _DetailRow(title: 'Availability', value: product.availableStock > 0 ? 'In stock' : 'Out of stock'),
+                _DetailRow(
+                  title: 'Price',
+                  value: 'ETB ${product.price.toStringAsFixed(2)}',
+                ),
+                if (product.sku != null)
+                  _DetailRow(title: 'SKU', value: product.sku!),
+                if (product.category != null)
+                  _DetailRow(title: 'Category', value: product.category!),
+                _DetailRow(
+                  title: 'Availability',
+                  value: product.availableStock > 0
+                      ? 'In stock'
+                      : 'Out of stock',
+                ),
               ],
             ),
             if (product.description.isNotEmpty) ...<Widget>[
@@ -224,8 +268,12 @@ class SupplierProductDetailPage extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     product.description,
-                    style: AppThemes.poppins(context, fontSize: 12,
-                        color: mutedTextColor, fontWeight: FontWeight.w500),
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 12,
+                      color: mutedTextColor,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -237,7 +285,8 @@ class SupplierProductDetailPage extends StatelessWidget {
                 onPressed: importing ? null : onImport,
                 child: importing
                     ? const SizedBox(
-                        width: 16, height: 16,
+                        width: 16,
+                        height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Text('Import to My Shop'),
@@ -274,7 +323,6 @@ class _SupplierOverviewCard extends StatelessWidget {
     final Color topCardShadow = scheme.primary.withValues(
       alpha: isDark ? 0.08 : 0.06,
     );
-    
 
     return Container(
       width: double.infinity,
@@ -399,16 +447,10 @@ class _SupplierOverviewCard extends StatelessWidget {
               ),
             ],
           ),
-          
         ],
       ),
     );
   }
-
-
-
-
-
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -565,7 +607,7 @@ class _TrendBadge extends StatelessWidget {
   }
 }
 
-// 
+//
 
 class _TrustedSupplierTile extends StatelessWidget {
   const _TrustedSupplierTile({required this.supplier, required this.onTap});
@@ -796,6 +838,7 @@ class _MarketSupplierTile extends StatelessWidget {
     );
   }
 }
+
 class SupplierDetailPage extends ConsumerStatefulWidget {
   const SupplierDetailPage({
     super.key,
@@ -816,17 +859,22 @@ class _SupplierDetailPageState extends ConsumerState<SupplierDetailPage> {
   late Future<List<Product>> _productsFuture;
   final Set<String> _importingProductIds = <String>{};
 
-  String get _supplierId => widget.supplier?.id ?? widget.marketSupplier?.id ?? '';
+  String get _supplierId =>
+      widget.supplier?.id ?? widget.marketSupplier?.id ?? '';
 
   @override
   void initState() {
     super.initState();
-    _productsFuture = BackendProductRepository().fetchSupplierProducts(_supplierId);
+    _productsFuture = BackendProductRepository().fetchSupplierProducts(
+      _supplierId,
+    );
   }
 
   void _reload() {
     setState(() {
-      _productsFuture = BackendProductRepository().fetchSupplierProducts(_supplierId);
+      _productsFuture = BackendProductRepository().fetchSupplierProducts(
+        _supplierId,
+      );
     });
   }
 
@@ -836,16 +884,19 @@ class _SupplierDetailPageState extends ConsumerState<SupplierDetailPage> {
 
     setState(() => _importingProductIds.add(product.id));
     try {
-      await BackendProductRepository().importSupplierProduct(product.id, price: price);
+      await BackendProductRepository().importSupplierProduct(
+        product.id,
+        price: price,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('"${product.name}" imported to your shop.')),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Import failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(safeUserMessage(e))));
     } finally {
       if (mounted) setState(() => _importingProductIds.remove(product.id));
     }
@@ -859,34 +910,60 @@ class _SupplierDetailPageState extends ConsumerState<SupplierDetailPage> {
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
-          title: Text('Import "${product.name}"', style: AppThemes.poppins(context, fontSize: 14, fontWeight: FontWeight.w600)),
+          title: Text(
+            'Import "${product.name}"',
+            style: AppThemes.poppins(
+              context,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
                 'Set your selling price for this product in your shop.',
-                style: AppThemes.poppins(context, fontSize: 10,
-                    color: _mutedTextColor(context)),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 10,
+                  color: _mutedTextColor(context),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: controller,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(
-                  labelText: 'Selling price (ETB)', labelStyle: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w500),
+                  labelText: 'Selling price (ETB)',
+                  labelStyle: AppThemes.poppins(
+                    context,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                   filled: false,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(width: 0.4, color: Colors.grey.shade400),
+                    borderSide: BorderSide(
+                      width: 0.4,
+                      color: Colors.grey.shade400,
+                    ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(width: 0.4, color: Colors.grey.shade400),
+                    borderSide: BorderSide(
+                      width: 0.4,
+                      color: Colors.grey.shade400,
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(width: 0.7, color: Theme.of(dialogContext).colorScheme.primary),
+                    borderSide: BorderSide(
+                      width: 0.7,
+                      color: Theme.of(dialogContext).colorScheme.primary,
+                    ),
                   ),
                 ),
               ),
@@ -924,12 +1001,14 @@ class _SupplierDetailPageState extends ConsumerState<SupplierDetailPage> {
         ? const Color(0xFF172026)
         : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
-    final String name = widget.supplier?.name ?? widget.marketSupplier?.name ?? 'Supplier';
+    final String name =
+        widget.supplier?.name ?? widget.marketSupplier?.name ?? 'Supplier';
     final Color avatarColor = _colorFromHex(
       widget.supplier?.avatarColor ?? widget.marketSupplier?.avatarColor ?? '',
       scheme.primary,
     );
-    final double rating = widget.supplier?.rating ?? widget.marketSupplier?.rating ?? 0;
+    final double rating =
+        widget.supplier?.rating ?? widget.marketSupplier?.rating ?? 0;
     final bool verified =
         widget.supplier?.verified ?? widget.marketSupplier?.verified ?? false;
 
@@ -955,7 +1034,9 @@ class _SupplierDetailPageState extends ConsumerState<SupplierDetailPage> {
             _DetailHeaderCard(
               title: name,
               subtitle:
-                  widget.supplier?.categories ?? widget.marketSupplier?.specialties ?? '',
+                  widget.supplier?.categories ??
+                  widget.marketSupplier?.specialties ??
+                  '',
               avatarColor: avatarColor,
               icon: Icons.storefront_rounded,
               badge: verified ? 'Verified' : 'Marketplace',
@@ -970,7 +1051,10 @@ class _SupplierDetailPageState extends ConsumerState<SupplierDetailPage> {
                 ),
                 _DetailRow(
                   title: 'Delivery',
-                  value: widget.supplier?.speed ?? widget.marketSupplier?.delivery ?? '-',
+                  value:
+                      widget.supplier?.speed ??
+                      widget.marketSupplier?.delivery ??
+                      '-',
                 ),
                 _DetailRow(
                   title: 'Last interaction',
@@ -982,7 +1066,8 @@ class _SupplierDetailPageState extends ConsumerState<SupplierDetailPage> {
                 ),
                 _DetailRow(
                   title: 'Starting price',
-                  value: widget.marketSupplier?.startPrice ?? 'Contract pricing',
+                  value:
+                      widget.marketSupplier?.startPrice ?? 'Contract pricing',
                 ),
               ],
             ),
@@ -1019,6 +1104,7 @@ class _SupplierDetailPageState extends ConsumerState<SupplierDetailPage> {
     );
   }
 }
+
 class SupplierOrderDetailPage extends StatelessWidget {
   const SupplierOrderDetailPage({super.key, required this.order});
 
@@ -1193,6 +1279,7 @@ class _InfoPanel extends StatelessWidget {
     );
   }
 }
+
 class _SupplierProductsPanel extends StatelessWidget {
   const _SupplierProductsPanel({
     required this.productsFuture,
@@ -1231,7 +1318,11 @@ class _SupplierProductsPanel extends StatelessWidget {
             children: <Widget>[
               Text(
                 'Could not load products.',
-                style: AppThemes.poppins(context, fontSize: 12, color: mutedTextColor),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 12,
+                  color: mutedTextColor,
+                ),
               ),
               const SizedBox(height: 8),
               TextButton.icon(
@@ -1250,13 +1341,17 @@ class _SupplierProductsPanel extends StatelessWidget {
             children: <Widget>[
               Text(
                 'This supplier has no active products yet.',
-                style: AppThemes.poppins(context, fontSize: 12, color: mutedTextColor),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 12,
+                  color: mutedTextColor,
+                ),
               ),
             ],
           );
         }
 
-        return  _InfoPanel(
+        return _InfoPanel(
           title: 'Products (${products.length})',
           children: [
             GridView.builder(
@@ -1285,6 +1380,7 @@ class _SupplierProductsPanel extends StatelessWidget {
     );
   }
 }
+
 class _ProductGridCard extends StatelessWidget {
   const _ProductGridCard({
     required this.product,
@@ -1356,7 +1452,11 @@ class _ProductGridCard extends StatelessWidget {
                 product.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -1390,6 +1490,7 @@ class _ProductGridCard extends StatelessWidget {
     );
   }
 }
+
 class _SupplierOrderTile extends StatelessWidget {
   const _SupplierOrderTile({required this.order, required this.onTap});
 
@@ -1557,8 +1658,6 @@ class _SupplierActivityTile extends StatelessWidget {
     );
   }
 }
-
-
 
 class _StatusPill extends StatelessWidget {
   const _StatusPill({required this.label, required this.color});
@@ -1728,8 +1827,11 @@ List<SupplierOrder> _ordersForSupplier(
   String supplierName,
 ) {
   return orders
-      .where((SupplierOrder o) =>
-          o.supplier.trim().toLowerCase() == supplierName.trim().toLowerCase())
+      .where(
+        (SupplierOrder o) =>
+            o.supplier.trim().toLowerCase() ==
+            supplierName.trim().toLowerCase(),
+      )
       .toList(growable: false);
 }
 
@@ -1739,10 +1841,6 @@ Color _mutedTextColor(BuildContext context) {
     alpha: theme.brightness == Brightness.dark ? 0.78 : 0.68,
   );
 }
-
-
-
-
 
 Color _orderStatusColor(String status) {
   switch (status.toLowerCase()) {

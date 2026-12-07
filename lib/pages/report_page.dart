@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 import 'package:shop_manager/models/dashboard_drawer_models.dart';
 import 'package:shop_manager/models/product.dart';
 import 'package:shop_manager/models/weekly_report.dart';
@@ -10,18 +11,14 @@ import 'package:shop_manager/providers/shop_analytics_trend.dart';
 import 'package:shop_manager/providers/weekly_report_providers.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/widgets/shop_owner_dashboard_drawer.dart';
+import 'package:shop_manager/widgets/refresh_error_listener.dart';
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-enum _ReportRange {
-  daily,
-  weekly,
-  monthly,
-  yearly,
-}
+enum _ReportRange { daily, weekly, monthly, yearly }
 
 extension _ReportRangeLabel on _ReportRange {
   String get label {
@@ -83,11 +80,7 @@ class _SalesReportRow {
 }
 
 class ReportPage extends ConsumerStatefulWidget {
-  const ReportPage({
-    super.key,
-    this.isDarkMode = false,
-    this.onThemeChanged,
-  });
+  const ReportPage({super.key, this.isDarkMode = false, this.onThemeChanged});
 
   final bool isDarkMode;
   final ValueChanged<bool>? onThemeChanged;
@@ -148,9 +141,14 @@ class _ReportPageState extends ConsumerState<ReportPage> {
 
   String _formatPercent(double value) {
     final double percent = value * 100;
-    final String sign = percent > 0 ? '+' : percent < 0 ? '-' : '';
+    final String sign = percent > 0
+        ? '+'
+        : percent < 0
+        ? '-'
+        : '';
     return '$sign${percent.abs().toStringAsFixed(1)}%';
   }
+
   bool _exporting = false;
 
   Future<List<_SalesReportRow>> _rowsForExport(WeeklyReport report) async {
@@ -158,7 +156,10 @@ class _ReportPageState extends ConsumerState<ReportPage> {
       return _dailyRows(report);
     }
     final List<ShopAnalyticsTrendPoint> points = await ref.read(
-      shopTrendProvider((period: _selectedRange.apiPeriod, limit: _selectedRange.rowLimit)).future,
+      shopTrendProvider((
+        period: _selectedRange.apiPeriod,
+        limit: _selectedRange.rowLimit,
+      )).future,
     );
     return _rowsFromTrend(points, _selectedRange);
   }
@@ -168,9 +169,13 @@ class _ReportPageState extends ConsumerState<ReportPage> {
     setState(() => _exporting = true);
     try {
       final List<_SalesReportRow> rows = await _rowsForExport(report);
-      final double stockValue = ref.read(productsProvider).maybeWhen(
-            data: (List<Product> products) =>
-                products.fold<double>(0, (double sum, Product p) => sum + (p.price * p.stock)),
+      final double stockValue = ref
+          .read(productsProvider)
+          .maybeWhen(
+            data: (List<Product> products) => products.fold<double>(
+              0,
+              (double sum, Product p) => sum + (p.price * p.stock),
+            ),
             orElse: () => 0,
           );
 
@@ -192,9 +197,18 @@ class _ReportPageState extends ConsumerState<ReportPage> {
             pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: <pw.Widget>[
-                _pdfSummaryBox('Total sales', _formatCurrency(report.totalSales)),
-                _pdfSummaryBox('Total orders', _formatInteger(report.totalOrders)),
-                _pdfSummaryBox('Growth rate', _formatPercent(report.growthRate)),
+                _pdfSummaryBox(
+                  'Total sales',
+                  _formatCurrency(report.totalSales),
+                ),
+                _pdfSummaryBox(
+                  'Total orders',
+                  _formatInteger(report.totalOrders),
+                ),
+                _pdfSummaryBox(
+                  'Growth rate',
+                  _formatPercent(report.growthRate),
+                ),
                 _pdfSummaryBox('Inventory value', _formatCurrency(stockValue)),
               ],
             ),
@@ -204,17 +218,27 @@ class _ReportPageState extends ConsumerState<ReportPage> {
               style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
-            pw.Table.fromTextArray(
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
+            pw.TableHelper.fromTextArray(
+              headerStyle: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                fontSize: 10,
+              ),
               cellStyle: const pw.TextStyle(fontSize: 10),
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
+              headerDecoration: const pw.BoxDecoration(
+                color: PdfColors.grey300,
+              ),
               cellAlignments: const <int, pw.Alignment>{
                 0: pw.Alignment.centerLeft,
                 1: pw.Alignment.centerRight,
                 2: pw.Alignment.centerRight,
                 3: pw.Alignment.centerRight,
               },
-              headers: <String>[_selectedRange.periodHeader, 'Orders', 'Sales', 'Avg Basket'],
+              headers: <String>[
+                _selectedRange.periodHeader,
+                'Orders',
+                'Sales',
+                'Avg Basket',
+              ],
               data: rows
                   .map(
                     (_SalesReportRow row) => <String>[
@@ -242,11 +266,18 @@ class _ReportPageState extends ConsumerState<ReportPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Could not export report: $e',
-            style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onInverseSurface),
+            safeUserMessage(e),
+            style: AppThemes.poppins(
+              context,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: scheme.onInverseSurface,
+            ),
           ),
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
     } finally {
@@ -266,9 +297,15 @@ class _ReportPageState extends ConsumerState<ReportPage> {
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: <pw.Widget>[
-            pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+            pw.Text(
+              label,
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+            ),
             pw.SizedBox(height: 2),
-            pw.Text(value, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+            pw.Text(
+              value,
+              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+            ),
           ],
         ),
       ),
@@ -432,7 +469,9 @@ class _ReportPageState extends ConsumerState<ReportPage> {
         final bool selected = _selectedRange == range;
         return Expanded(
           child: Padding(
-            padding: EdgeInsets.only(right: index == _ReportRange.values.length - 1 ? 0 : spacing),
+            padding: EdgeInsets.only(
+              right: index == _ReportRange.values.length - 1 ? 0 : spacing,
+            ),
             child: ChoiceChip(
               label: Center(
                 child: Text(
@@ -443,7 +482,9 @@ class _ReportPageState extends ConsumerState<ReportPage> {
                     context,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: selected ? scheme.onPrimary : scheme.onSurface.withValues(alpha: 0.75),
+                    color: selected
+                        ? scheme.onPrimary
+                        : scheme.onSurface.withValues(alpha: 0.75),
                   ),
                 ),
               ),
@@ -484,7 +525,9 @@ class _ReportPageState extends ConsumerState<ReportPage> {
           headingRowHeight: 42,
           dataRowMinHeight: 46,
           dataRowMaxHeight: 56,
-          headingRowColor: WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.08)),
+          headingRowColor: WidgetStatePropertyAll(
+            scheme.primary.withValues(alpha: 0.08),
+          ),
           columns: <DataColumn>[
             DataColumn(
               label: Text(
@@ -604,7 +647,11 @@ class _ReportPageState extends ConsumerState<ReportPage> {
             const SizedBox(height: 6),
             Text(
               'Could not load ${_selectedRange.label.toLowerCase()} report.',
-              style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600),
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -621,7 +668,20 @@ class _ReportPageState extends ConsumerState<ReportPage> {
     }
 
     final AsyncValue<List<ShopAnalyticsTrendPoint>> trendAsync = ref.watch(
-      shopTrendProvider((period: _selectedRange.apiPeriod, limit: _selectedRange.rowLimit)),
+      shopTrendProvider((
+        period: _selectedRange.apiPeriod,
+        limit: _selectedRange.rowLimit,
+      )),
+    );
+    final provider = shopTrendProvider((
+      period: _selectedRange.apiPeriod,
+      limit: _selectedRange.rowLimit,
+    ));
+    listenForRefreshFailure(
+      ref,
+      context,
+      provider,
+      () => ref.invalidate(provider),
     );
 
     return trendAsync.when(
@@ -630,6 +690,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
       data: (List<ShopAnalyticsTrendPoint> points) {
         return _salesTable(context, _rowsFromTrend(points, _selectedRange));
       },
+      skipError: true,
     );
   }
 
@@ -667,10 +728,26 @@ class _ReportPageState extends ConsumerState<ReportPage> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
-    final AsyncValue<WeeklyReport> weeklyAsync = ref.watch(weeklyReportProvider);
+    final AsyncValue<WeeklyReport> weeklyAsync = ref.watch(
+      weeklyReportProvider,
+    );
     final AsyncValue<List<Product>> productsAsync = ref.watch(productsProvider);
+    listenForRefreshFailure(
+      ref,
+      context,
+      weeklyReportProvider,
+      () => ref.invalidate(weeklyReportProvider),
+    );
+    listenForRefreshFailure(
+      ref,
+      context,
+      productsProvider,
+      () => ref.invalidate(productsProvider),
+    );
 
     return Scaffold(
       backgroundColor: bgBottom,
@@ -690,144 +767,179 @@ class _ReportPageState extends ConsumerState<ReportPage> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: weeklyAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (Object error, StackTrace stackTrace) => _errorView(context),
-              data: (WeeklyReport report) {
-                return productsAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (Object error, StackTrace stackTrace) => _errorView(context),
-                  data: (List<Product> products) {
-                    final double stockValue =
-                        products.fold<double>(0, (double sum, Product p) => sum + (p.price * p.stock));
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (Object error, StackTrace stackTrace) =>
+                    _errorView(context),
+                data: (WeeklyReport report) {
+                  return productsAsync.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (Object error, StackTrace stackTrace) =>
+                        _errorView(context),
+                    data: (List<Product> products) {
+                      final double stockValue = products.fold<double>(
+                        0,
+                        (double sum, Product p) => sum + (p.price * p.stock),
+                      );
 
-                    return CustomScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      slivers: <Widget>[
-                        SliverToBoxAdapter(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Row(
-                                children: <Widget>[
-                                  Expanded(
-                                    child: Text(
-                                      'Reports',
-                                      style: AppThemes.poppins(
-                                        context,
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Export as PDF',
-                                    onPressed: _exporting ? null : () => _exportReport(report),
-                                    icon: _exporting
-                                        ? SizedBox(
-                                            height: 18,
-                                            width: 18,
-                                            child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
-                                          )
-                                        : Icon(Icons.ios_share_rounded, color: scheme.primary),
-                                  ),
-                                  IconButton(
-                                    onPressed: _refresh,
-                                    icon: Icon(Icons.refresh_rounded, color: scheme.primary),
-                                  ),
-                                  Builder(
-                                    builder: (BuildContext innerContext) {
-                                      return Container(
-                                        decoration: BoxDecoration(
-                                          color: scheme.primary.withValues(alpha: 0.08),
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: IconButton(
-                                          tooltip: 'Open menu',
-                                          onPressed: () => Scaffold.of(innerContext).openEndDrawer(),
-                                          icon: Icon(Icons.tune_rounded, color: scheme.primary),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                'Sales report table by day, week, month, and year.',
-                                style: AppThemes.poppins(
-                                  context,
-                                  fontSize: 13,
-                                  color: scheme.onSurface.withValues(alpha: 0.7),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              GridView.count(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                crossAxisCount: 2,
-                                crossAxisSpacing: 10,
-                                mainAxisSpacing: 10,
-                                childAspectRatio: 2.25,
-                                children: <Widget>[
-                                  _summaryCard(
-                                    context,
-                                    label: 'Total sales',
-                                    value: _formatCurrency(report.totalSales),
-                                    icon: Icons.payments_rounded,
-                                  ),
-                                  _summaryCard(
-                                    context,
-                                    label: 'Total orders',
-                                    value: _formatInteger(report.totalOrders),
-                                    icon: Icons.receipt_long_rounded,
-                                  ),
-                                  _summaryCard(
-                                    context,
-                                    label: 'Growth rate',
-                                    value: _formatPercent(report.growthRate),
-                                    icon: Icons.trending_up_rounded,
-                                  ),
-                                  _summaryCard(
-                                    context,
-                                    label: 'Inventory value',
-                                    value: _formatCurrency(stockValue),
-                                    icon: Icons.inventory_rounded,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              _sectionCard(
-                                context,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                      return CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: <Widget>[
+                          SliverToBoxAdapter(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Row(
                                   children: <Widget>[
-                                    _sectionTitle(context, 'Sales Report Table'),
-                                    const SizedBox(height: 1),
-                                    _rangeSelector(context),
-                                    const SizedBox(height: 18),
-                                    Text(
-                                      'Live sales data across all ranges.',
-                                      style: AppThemes.poppins(
-                                        context,
-                                        fontSize: 10,
-                                        color: scheme.onSurface.withValues(alpha: 0.65),
-                                        fontWeight: FontWeight.w500,
+                                    Expanded(
+                                      child: Text(
+                                        'Reports',
+                                        style: AppThemes.poppins(
+                                          context,
+                                          fontSize: 24,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
-                                    const SizedBox(height: 18),
-                                    _buildTable(context, report),
+                                    IconButton(
+                                      tooltip: 'Export as PDF',
+                                      onPressed: _exporting
+                                          ? null
+                                          : () => _exportReport(report),
+                                      icon: _exporting
+                                          ? SizedBox(
+                                              height: 18,
+                                              width: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: scheme.primary,
+                                              ),
+                                            )
+                                          : Icon(
+                                              Icons.ios_share_rounded,
+                                              color: scheme.primary,
+                                            ),
+                                    ),
+                                    IconButton(
+                                      onPressed: _refresh,
+                                      icon: Icon(
+                                        Icons.refresh_rounded,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
+                                    Builder(
+                                      builder: (BuildContext innerContext) {
+                                        return Container(
+                                          decoration: BoxDecoration(
+                                            color: scheme.primary.withValues(
+                                              alpha: 0.08,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          child: IconButton(
+                                            tooltip: 'Open menu',
+                                            onPressed: () => Scaffold.of(
+                                              innerContext,
+                                            ).openEndDrawer(),
+                                            icon: Icon(
+                                              Icons.tune_rounded,
+                                              color: scheme.primary,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
                                   ],
                                 ),
-                              ),
-                              const SizedBox(height: 16),
-                            ],
+                                Text(
+                                  'Sales report table by day, week, month, and year.',
+                                  style: AppThemes.poppins(
+                                    context,
+                                    fontSize: 13,
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.7,
+                                    ),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                GridView.count(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: 10,
+                                  mainAxisSpacing: 10,
+                                  childAspectRatio: 2.25,
+                                  children: <Widget>[
+                                    _summaryCard(
+                                      context,
+                                      label: 'Total sales',
+                                      value: _formatCurrency(report.totalSales),
+                                      icon: Icons.payments_rounded,
+                                    ),
+                                    _summaryCard(
+                                      context,
+                                      label: 'Total orders',
+                                      value: _formatInteger(report.totalOrders),
+                                      icon: Icons.receipt_long_rounded,
+                                    ),
+                                    _summaryCard(
+                                      context,
+                                      label: 'Growth rate',
+                                      value: _formatPercent(report.growthRate),
+                                      icon: Icons.trending_up_rounded,
+                                    ),
+                                    _summaryCard(
+                                      context,
+                                      label: 'Inventory value',
+                                      value: _formatCurrency(stockValue),
+                                      icon: Icons.inventory_rounded,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                _sectionCard(
+                                  context,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      _sectionTitle(
+                                        context,
+                                        'Sales Report Table',
+                                      ),
+                                      const SizedBox(height: 1),
+                                      _rangeSelector(context),
+                                      const SizedBox(height: 18),
+                                      Text(
+                                        'Live sales data across all ranges.',
+                                        style: AppThemes.poppins(
+                                          context,
+                                          fontSize: 10,
+                                          color: scheme.onSurface.withValues(
+                                            alpha: 0.65,
+                                          ),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 18),
+                                      _buildTable(context, report),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
+                        ],
+                      );
+                    },
+                    skipError: true,
+                  );
+                },
+                skipError: true,
               ),
             ),
           ),

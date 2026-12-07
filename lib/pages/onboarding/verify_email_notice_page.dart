@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shop_manager/pages/onboarding/create_shop_page.dart';
 import 'package:shop_manager/services/auth_service.dart';
 import 'package:shop_manager/theme/app_themes.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 
 /// Shown right after registration. Registration returns no token, so this
 /// page polls in two phases:
@@ -67,7 +68,9 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
 
   void _startPolling() {
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(const Duration(seconds: 4), (Timer timer) async {
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (
+      Timer timer,
+    ) async {
       if (_checking) return; // avoid overlapping calls if one is slow
       _checking = true;
       try {
@@ -86,8 +89,11 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
           await _checkProfile();
         }
       } catch (_) {
-        // Login not ready yet (unverified / any transient failure) —
-        // silently retry on the next tick.
+        if (!mounted) return;
+        setState(() {
+          _manualError =
+              'Your email is not verified yet. Please check your inbox.';
+        });
       } finally {
         _checking = false;
       }
@@ -119,11 +125,14 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
         _pollTimer?.cancel();
         _goToShopSetup();
       } else {
-        setState(() => _manualError = 'Your email isn\'t verified yet. Please check your inbox.');
+        setState(
+          () => _manualError =
+              'Your email isn\'t verified yet. Please check your inbox.',
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _manualError = e.toString().replaceFirst('AuthFailure: ', ''));
+      setState(() => _manualError = safeUserMessage(e));
     } finally {
       if (mounted) setState(() => _manualChecking = false);
     }
@@ -138,7 +147,7 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
       _showSnack('Verification email sent.');
     } catch (e) {
       if (!mounted) return;
-      _showSnack(e.toString().replaceFirst('AuthFailure: ', ''));
+      _showSnack(safeUserMessage(e));
     } finally {
       if (mounted) setState(() => _resending = false);
     }
@@ -149,7 +158,11 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
       SnackBar(
         content: Text(
           msg,
-          style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -170,7 +183,9 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
 
     return Scaffold(
@@ -199,14 +214,22 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
                       color: scheme.primary.withValues(alpha: 0.10),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.mark_email_read_outlined, color: scheme.primary, size: 36),
+                    child: Icon(
+                      Icons.mark_email_read_outlined,
+                      color: scheme.primary,
+                      size: 36,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
                 Text(
                   'Check your inbox',
                   textAlign: TextAlign.center,
-                  style: AppThemes.poppins(context, fontSize: 19, fontWeight: FontWeight.w700),
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -226,7 +249,10 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
                     SizedBox(
                       height: 16,
                       width: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: scheme.primary,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Text(
@@ -245,17 +271,27 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
                   onPressed: _manualChecking ? null : _manualCheckAndLogin,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   child: _manualChecking
                       ? SizedBox(
                           height: 18,
                           width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onPrimary),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: scheme.onPrimary,
+                          ),
                         )
                       : Text(
                           "I've verified — Continue",
-                          style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onPrimary),
+                          style: AppThemes.poppins(
+                            context,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onPrimary,
+                          ),
                         ),
                 ),
                 if (_manualError != null) ...<Widget>[
@@ -263,7 +299,12 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
                   Text(
                     _manualError!,
                     textAlign: TextAlign.center,
-                    style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFFC62828)),
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFFC62828),
+                    ),
                   ),
                 ],
                 const SizedBox(height: 14),
@@ -272,20 +313,34 @@ class _VerifyEmailNoticePageState extends State<VerifyEmailNoticePage> {
                       ? SizedBox(
                           height: 16,
                           width: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onSurface.withValues(alpha: 0.4)),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: scheme.onSurface.withValues(alpha: 0.4),
+                          ),
                         )
                       : (_resendSeconds > 0
-                          ? Text(
-                              'Resend in ${_resendSeconds}s',
-                              style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.5)),
-                            )
-                          : GestureDetector(
-                              onTap: _resend,
-                              child: Text(
-                                'Resend email',
-                                style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700, color: scheme.primary),
-                              ),
-                            )),
+                            ? Text(
+                                'Resend in ${_resendSeconds}s',
+                                style: AppThemes.poppins(
+                                  context,
+                                  fontSize: 11,
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                ),
+                              )
+                            : GestureDetector(
+                                onTap: _resend,
+                                child: Text(
+                                  'Resend email',
+                                  style: AppThemes.poppins(
+                                    context,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              )),
                 ),
               ],
             ),

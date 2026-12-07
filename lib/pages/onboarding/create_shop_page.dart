@@ -1,147 +1,585 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 import 'package:shop_manager/pages/onboarding/import_tutorial_overlay.dart';
-
+import 'package:shop_manager/pages/suppliers_page.dart';
+import 'package:shop_manager/pages/marketers_page.dart';
+import 'package:shop_manager/services/address_repository.dart';
+import 'package:shop_manager/services/delivery_repository.dart';
+import 'package:shop_manager/services/payment_repository.dart';
 import 'package:shop_manager/services/shop_repository.dart';
 import 'package:shop_manager/theme/app_themes.dart';
+import 'package:shop_manager/widgets/shop_setup_checklist.dart';
+
+String? validateShopName(String? value) {
+  if (value == null || value.trim().length < 2) {
+    return 'Enter a shop name with at least 2 characters.';
+  }
+  return null;
+}
 
 class CreateShopPage extends StatefulWidget {
-  const CreateShopPage({super.key});
+  const CreateShopPage({
+    super.key,
+    this.shopRepository,
+    this.addressRepository,
+    this.paymentRepository,
+    this.deliveryRepository,
+  });
+
+  final ShopRepository? shopRepository;
+  final AddressRepository? addressRepository;
+  final PaymentRepository? paymentRepository;
+  final DeliveryRepository? deliveryRepository;
 
   @override
   State<CreateShopPage> createState() => _CreateShopPageState();
 }
 
 class _CreateShopPageState extends State<CreateShopPage> {
-  static const int _totalSteps = 3;
+  static const int _totalSteps = 6;
+  static const String _draftKey = 'shop_create_form_draft_v1';
 
   final PageController _pageController = PageController();
   final GlobalKey<FormState> _basicFormKey = GlobalKey<FormState>();
+  final GlobalKey<FormState> _addressFormKey = GlobalKey<FormState>();
+  final GlobalKey<FormState> _paymentFormKey = GlobalKey<FormState>();
+  final GlobalKey<FormState> _deliveryFormKey = GlobalKey<FormState>();
 
   final TextEditingController _nameCtrl = TextEditingController();
-  final TextEditingController _descCtrl = TextEditingController();
+  final TextEditingController _descriptionCtrl = TextEditingController();
   final TextEditingController _domainCtrl = TextEditingController();
-  final TextEditingController _primaryColorCtrl = TextEditingController(text: '#3A7D44');
-  final TextEditingController _secondaryColorCtrl = TextEditingController(text: '#FFFFFF');
-  final TextEditingController _fontFamilyCtrl = TextEditingController(text: 'Poppins');
+  final TextEditingController _addressCtrl = TextEditingController();
+  final TextEditingController _providerCtrl = TextEditingController();
+  final TextEditingController _accountCtrl = TextEditingController();
+  final TextEditingController _telebirrCtrl = TextEditingController();
+  final TextEditingController _regionsCtrl = TextEditingController();
+  final TextEditingController _feeCtrl = TextEditingController(text: '0');
+
+  final FocusNode _nameFocus = FocusNode();
+  final FocusNode _domainFocus = FocusNode();
+  final FocusNode _addressFocus = FocusNode();
+  final FocusNode _paymentFocus = FocusNode();
+  final ImagePicker _picker = ImagePicker();
 
   int _currentStep = 0;
+  bool _isSaving = false;
+  bool _isInitializing = true;
+  bool _bootstrapFailed = false;
   bool _shopCreated = false;
-
-  // Theme step
-  List<ShopTheme> _themes = <ShopTheme>[];
-  bool _loadingThemes = false;
-  String? _themesError;
-  int? _selectedThemeId;
-
-  // Appearance step
+  bool _imageSavePending = false;
+  bool _pickupAvailable = true;
+  bool _draftReady = false;
+  bool _restoringDraft = false;
+  bool _userEditedDraft = false;
+  bool _hasSavedDraft = false;
+  bool _draftStorageWarning = false;
+  String _paymentType = 'Telebirr';
+  String _processingTime = '1 business day';
+  String? _error;
+  Map<String, String> _fieldErrors = <String, String>{};
   Uint8List? _logoBytes;
   String? _logoFileName;
   Uint8List? _bannerBytes;
   String? _bannerFileName;
-
-  bool _isSaving = false;
-  String? _error;
-
-  final ImagePicker _picker = ImagePicker();
-
-  static const List<String> _fontOptions = <String>[
-    'Poppins', 'Arial', 'Roboto', 'Inter', 'Merriweather', 'Playfair Display', 'Montserrat',
-  ];
+  Timer? _draftTimer;
 
   @override
   void initState() {
     super.initState();
-    for (final TextEditingController c in <TextEditingController>[
-      _nameCtrl, _descCtrl, _domainCtrl, _primaryColorCtrl, _secondaryColorCtrl, _fontFamilyCtrl,
+    for (final TextEditingController ctrl in <TextEditingController>[
+      _nameCtrl,
+      _descriptionCtrl,
+      _domainCtrl,
+      _addressCtrl,
+      _providerCtrl,
+      _telebirrCtrl,
+      _regionsCtrl,
+      _feeCtrl,
     ]) {
-      c.addListener(() => setState(() {}));
+      ctrl.addListener(_onDraftFieldChanged);
     }
+    _nameCtrl.addListener(() => _clearFieldError('name'));
+    _domainCtrl.addListener(() => _clearFieldError('domain'));
+    _addressCtrl.addListener(() => _clearFieldError('full_address'));
+    _providerCtrl.addListener(() => _clearFieldError('provider_name'));
+    _accountCtrl.addListener(() => _clearFieldError('account_number'));
+    _telebirrCtrl.addListener(() => _clearFieldError('phone_number'));
+    _restoreDraft();
   }
 
   @override
   void dispose() {
+    _draftTimer?.cancel();
     _pageController.dispose();
-    _nameCtrl.dispose();
-    _descCtrl.dispose();
-    _domainCtrl.dispose();
-    _primaryColorCtrl.dispose();
-    _secondaryColorCtrl.dispose();
-    _fontFamilyCtrl.dispose();
+    for (final FocusNode node in <FocusNode>[
+      _nameFocus,
+      _domainFocus,
+      _addressFocus,
+      _paymentFocus,
+    ]) {
+      node.dispose();
+    }
+    for (final TextEditingController ctrl in <TextEditingController>[
+      _nameCtrl,
+      _descriptionCtrl,
+      _domainCtrl,
+      _addressCtrl,
+      _providerCtrl,
+      _accountCtrl,
+      _telebirrCtrl,
+      _regionsCtrl,
+      _feeCtrl,
+    ]) {
+      ctrl.dispose();
+    }
     super.dispose();
   }
 
-  // ── Image helpers ──
-  Future<void> _pickLogo() async {
+  void _onDraftFieldChanged() {
+    _userEditedDraft = true;
+    _scheduleDraftSave();
+  }
+
+  void _clearFieldError(String field) {
+    if (!_fieldErrors.containsKey(field) && _error == null) return;
+    setState(() {
+      _fieldErrors = Map<String, String>.of(_fieldErrors)..remove(field);
+      if (_fieldErrors.isEmpty) _error = null;
+    });
+  }
+
+  Future<void> _restoreDraft() async {
+    bool skipSeenIntro = false;
     try {
-      final XFile? f = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 90);
-      if (f == null || !mounted) return;
-      final Uint8List bytes = await f.readAsBytes();
-      setState(() {
-        _logoBytes = bytes;
-        _logoFileName = f.name;
-      });
-    } on PlatformException catch (_) {
-      _snack('Could not open gallery. Check permissions.');
-    }
-  }
-
-  Future<void> _pickBanner() async {
-    try {
-      final XFile? f = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-      if (f == null || !mounted) return;
-      final Uint8List bytes = await f.readAsBytes();
-      setState(() {
-        _bannerBytes = bytes;
-        _bannerFileName = f.name;
-      });
-    } on PlatformException catch (_) {
-      _snack('Could not open gallery. Check permissions.');
-    }
-  }
-
-  Color _parseHex(String hex, {Color fallback = Colors.black}) {
-    try {
-      final String clean = hex.replaceAll('#', '').trim();
-      if (clean.length == 6) return Color(int.parse('FF$clean', radix: 16));
-    } catch (_) {}
-    return fallback;
-  }
-
-  bool _isValidHex(String v) => RegExp(r'^#([0-9A-Fa-f]{6})$').hasMatch(v.trim());
-
-  void _snack(String msg, {bool error = false}) {
-    final ColorScheme s = Theme.of(context).colorScheme;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg,
-          style: AppThemes.poppins(context,
-              fontSize: 11, fontWeight: FontWeight.w600, color: error ? Colors.red.shade100 : s.onInverseSurface)),
-      backgroundColor: error ? Colors.red.shade800 : s.inverseSurface,
-    ));
-  }
-
-  // ── Navigation ──
-  void _goToStep(int step) {
-    setState(() => _currentStep = step);
-    _pageController.animateToPage(step, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
-  }
-
-  Future<void> _next() async {
-    if (_currentStep == 0) {
-      if (!(_basicFormKey.currentState?.validate() ?? false)) return;
-      if (!_shopCreated) {
-        await _createShop();
-        return; // _createShop advances the step itself on success
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final String? encoded = prefs.getString(_draftKey);
+      if (encoded != null && !_userEditedDraft) {
+        final Map<String, dynamic> draft =
+            jsonDecode(encoded) as Map<String, dynamic>;
+        _restoringDraft = true;
+        _nameCtrl.text = draft['name'] as String? ?? '';
+        _descriptionCtrl.text = draft['description'] as String? ?? '';
+        _domainCtrl.text = draft['domain'] as String? ?? '';
+        _addressCtrl.text = draft['address'] as String? ?? '';
+        _regionsCtrl.text = draft['delivery_regions'] as String? ?? '';
+        _feeCtrl.text = draft['delivery_fee'] as String? ?? '0';
+        _pickupAvailable = draft['pickup_available'] as bool? ?? true;
+        final int step = (draft['step'] as int?) ?? 0;
+        _currentStep = step.clamp(0, _totalSteps - 1);
+        _shopCreated = draft['shop_created'] as bool? ?? false;
+        skipSeenIntro = _currentStep >= 5 && await shopSetupIntroWasSeen();
+        if (mounted) setState(() => _hasSavedDraft = true);
       }
+      final ShopRepository repo =
+          widget.shopRepository ?? BackendShopRepository();
+      if (await repo.hasShop()) {
+        _shopCreated = true;
+        if (_currentStep == 0) _currentStep = 1;
+      }
+      final AddressPair existing =
+          await (widget.addressRepository ?? AddressRepository())
+              .fetchMyAddresses();
+      if (_addressCtrl.text.trim().isEmpty &&
+          (existing.shipping?.trim().isNotEmpty ?? false)) {
+        _restoringDraft = true;
+        _addressCtrl.text = existing.shipping!;
+      }
+    } on AppException catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = safeUserMessage(error);
+          _bootstrapFailed = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Could not load your saved setup. Check your connection and retry.';
+          _bootstrapFailed = true;
+        });
+      }
+    } finally {
+      _restoringDraft = false;
+      _draftReady = true;
+      if (mounted) setState(() => _isInitializing = false);
+      if (skipSeenIntro) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _finishIntro(seen: true);
+        });
+      } else {
+        if (_shopCreated) await _persistDraftNow();
+      }
+      if (_currentStep != 0 && !skipSeenIntro) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _goToStep(_currentStep);
+        });
+      }
+    }
+  }
+
+  void _scheduleDraftSave() {
+    if (!_draftReady || _restoringDraft) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 350), () async {
+      await _persistDraftNow();
+    });
+  }
+
+  Future<void> _persistDraftNow() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _draftKey,
+        jsonEncode(<String, dynamic>{
+          'name': _nameCtrl.text,
+          'description': _descriptionCtrl.text,
+          'domain': _domainCtrl.text,
+          'address': _addressCtrl.text,
+          'delivery_regions': _regionsCtrl.text,
+          'delivery_fee': _feeCtrl.text,
+          'pickup_available': _pickupAvailable,
+          'step': _currentStep,
+          'shop_created': _shopCreated,
+        }),
+      );
+      if (mounted) setState(() => _hasSavedDraft = true);
+    } catch (_) {
+      if (mounted) setState(() => _draftStorageWarning = true);
+    }
+  }
+
+  Future<void> _discardDraft() async {
+    _draftTimer?.cancel();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_draftKey);
+    _restoringDraft = true;
+    _nameCtrl.clear();
+    _descriptionCtrl.clear();
+    _domainCtrl.clear();
+    _addressCtrl.clear();
+    _regionsCtrl.text = '';
+    _feeCtrl.text = '0';
+    _providerCtrl.clear();
+    _accountCtrl.clear();
+    _telebirrCtrl.clear();
+    _restoringDraft = false;
+    if (mounted) {
+      setState(() {
+        _currentStep = 0;
+        _hasSavedDraft = false;
+        _draftStorageWarning = false;
+        _fieldErrors = <String, String>{};
+        _error = null;
+      });
+    }
+    _goToStep(0);
+  }
+
+  Future<void> _clearDraftAfterFinish() async {
+    _draftTimer?.cancel();
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_draftKey);
+    } catch (_) {
+      if (mounted) setState(() => _draftStorageWarning = true);
+    }
+  }
+
+  void _goToStep(int step, {bool persist = true}) {
+    setState(() => _currentStep = step);
+    _pageController.animateToPage(
+      step,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+    if (persist) _scheduleDraftSave();
+  }
+
+  Future<void> _pickImage(bool logo) async {
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return;
+      final Uint8List bytes = await file.readAsBytes();
+      setState(() {
+        if (logo) {
+          _logoBytes = bytes;
+          _logoFileName = file.name;
+        } else {
+          _bannerBytes = bytes;
+          _bannerFileName = file.name;
+        }
+      });
+    } on PlatformException {
+      _showError('Could not open photos. Check app permissions.');
+    } catch (_) {
+      _showError('Could not load that image. Please choose another.');
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    setState(() => _error = message);
+  }
+
+  Future<void> _createShop() async {
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _error = null;
+      _fieldErrors = <String, String>{};
+    });
+    try {
+      final ShopRepository repo =
+          widget.shopRepository ?? BackendShopRepository();
+      if (!_shopCreated) {
+        if (await repo.hasShop()) {
+          _shopCreated = true;
+        } else {
+          await repo.createShop(
+            ShopCreateRequest(
+              name: _nameCtrl.text.trim(),
+              description: _descriptionCtrl.text.trim(),
+              domain: _domainCtrl.text.trim().isEmpty
+                  ? null
+                  : _domainCtrl.text.trim(),
+            ),
+          );
+          _shopCreated = true;
+        }
+        if (!mounted) return;
+        setState(() {});
+        await _persistDraftNow();
+      }
+      if (_imageSavePending || _logoBytes != null || _bannerBytes != null) {
+        _imageSavePending = true;
+        await repo.updateThemeSettings(
+          ThemeSettingsUpdateRequest(
+            primaryColor: '#3A7D44',
+            secondaryColor: '#FFFFFF',
+            fontFamily: 'Poppins',
+            logoBytes: _logoBytes,
+            logoFileName: _logoFileName,
+            bannerBytes: _bannerBytes,
+            bannerFileName: _bannerFileName,
+          ),
+        );
+        _imageSavePending = false;
+      }
+      if (!mounted) return;
+      _currentStep = 1;
+      await _persistDraftNow();
       _goToStep(1);
+    } on AppException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = safeUserMessage(error);
+        _fieldErrors = error.fieldErrors;
+      });
+      if (!_shopCreated) {
+        final ShopRepository repo =
+            widget.shopRepository ?? BackendShopRepository();
+        try {
+          if (await repo.hasShop()) {
+            _shopCreated = true;
+            _currentStep = 1;
+            await _persistDraftNow();
+            if (mounted) _goToStep(1);
+            return;
+          }
+        } catch (_) {
+          // The original mapped failure remains visible; the next user retry
+          // checks shop existence again before issuing another create request.
+        }
+      }
+      _focusField(error.fieldErrors);
+    } catch (_) {
+      if (_shopCreated) {
+        _showError(
+          'Shop created, but its image could not be saved. Retry to try again.',
+        );
+      } else {
+        _showError('Could not create the shop. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _focusField(Map<String, String> fields) async {
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    for (final String key in fields.keys) {
+      if (key == 'name' || key == 'shop_name') {
+        _nameFocus.requestFocus();
+        return;
+      }
+      if (key == 'domain' || key == 'custom_domain') {
+        _domainFocus.requestFocus();
+        return;
+      }
+    }
+  }
+
+  Future<void> _saveAddress() async {
+    if (!(_addressFormKey.currentState?.validate() ?? false)) return;
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _error = null;
+      _fieldErrors = <String, String>{};
+    });
+    try {
+      await (widget.addressRepository ?? AddressRepository()).updateAddress(
+        type: 'shipping',
+        fullAddress: _addressCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      _currentStep = 2;
+      await _persistDraftNow();
+      _goToStep(2);
+    } on AppException catch (error) {
+      setState(() {
+        _error = safeUserMessage(error);
+        _fieldErrors = error.fieldErrors;
+      });
+      await _persistDraftNow();
+    } catch (_) {
+      _showError('Could not save the address. Please try again.');
+      await _persistDraftNow();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _savePayment() async {
+    if (!(_paymentFormKey.currentState?.validate() ?? false)) return;
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _error = null;
+      _fieldErrors = <String, String>{};
+    });
+    try {
+      final PaymentRepository repo =
+          widget.paymentRepository ?? PaymentRepository();
+      if (_paymentType == 'Telebirr') {
+        await repo.updateTelebirr(phoneNumber: _telebirrCtrl.text.trim());
+      } else {
+        await repo.updateBank(
+          providerName: _providerCtrl.text.trim(),
+          accountNumber: _accountCtrl.text.trim(),
+        );
+      }
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove('shop_setup_checklist_payment');
+      if (!mounted) return;
+      _currentStep = 3;
+      await _persistDraftNow();
+      _goToStep(3);
+    } on AppException catch (error) {
+      setState(() {
+        _error = safeUserMessage(error);
+        _fieldErrors = error.fieldErrors;
+      });
+      await _persistDraftNow();
+    } catch (_) {
+      _showError('Could not save the payment method. Please try again.');
+      await _persistDraftNow();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _saveDelivery() async {
+    if (!(_deliveryFormKey.currentState?.validate() ?? false)) return;
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _error = null;
+      _fieldErrors = <String, String>{};
+    });
+    try {
+      await (widget.deliveryRepository ?? DeliveryRepository())
+          .updateDeliverySettings(
+        regions: _regionsCtrl.text.trim(),
+        fee: double.tryParse(_feeCtrl.text.trim()) ?? 0,
+        pickupAvailable: _pickupAvailable,
+        processingTimeLabel: _processingTime,
+      );
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove('shop_setup_checklist_delivery');
+      if (!mounted) return;
+      _currentStep = 4;
+      await _persistDraftNow();
+      _goToStep(4);
+    } on AppException catch (error) {
+      setState(() {
+        _error = safeUserMessage(error);
+        _fieldErrors = error.fieldErrors;
+      });
+      await _persistDraftNow();
+    } catch (_) {
+      _showError('Could not save delivery settings. Please try again.');
+      await _persistDraftNow();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _skipPayment() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('shop_setup_checklist_payment', true);
+    _currentStep = 3;
+    await _persistDraftNow();
+    _goToStep(3);
+  }
+
+  Future<void> _skipDelivery() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('shop_setup_checklist_delivery', true);
+    _currentStep = 4;
+    await _persistDraftNow();
+    _goToStep(4);
+  }
+
+  Future<void> _finish() async {
+    if (await shopSetupIntroWasSeen()) {
+      await _finishIntro(seen: true);
       return;
     }
-    if (_currentStep == 1) {
-      await _saveTheme();
-      return;
+    _goToStep(5, persist: false);
+  }
+
+  Future<void> _finishIntro({required bool seen}) async {
+    if (seen) {
+      await markShopSetupIntroSeen();
     }
-    await _finishAppearance();
+    await _clearDraftAfterFinish();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => const OnboardingAddProductPage(),
+      ),
+    );
+  }
+
+  Future<void> _openIntroPage(Widget page) async {
+    await markShopSetupIntroSeen();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
   }
 
   void _back() {
@@ -152,474 +590,53 @@ class _CreateShopPageState extends State<CreateShopPage> {
     }
   }
 
-  // ── Step 1 submit: create the shop ──
-  Future<void> _createShop() async {
-    setState(() {
-      _isSaving = true;
-      _error = null;
-    });
-    try {
-      final BackendShopRepository repo = BackendShopRepository();
-      await repo.createShop(ShopCreateRequest(
-        name: _nameCtrl.text.trim(),
-        description: _descCtrl.text.trim(),
-        domain: _domainCtrl.text.trim().isEmpty ? null : _domainCtrl.text.trim(),
-      ));
-      if (!mounted) return;
-      setState(() => _shopCreated = true);
-      _goToStep(1);
-      _fetchThemes();
-    } catch (e) {
-      setState(() => _error = e.toString());
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  // ── Step 2: load + save theme ──
-  Future<void> _fetchThemes() async {
-    setState(() {
-      _loadingThemes = true;
-      _themesError = null;
-    });
-    try {
-      final List<ShopTheme> themes = await BackendShopRepository().fetchThemes();
-      if (!mounted) return;
-      setState(() => _themes = themes);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _themesError = 'Could not load themes. Pull to retry.');
-    } finally {
-      if (mounted) setState(() => _loadingThemes = false);
-    }
-  }
-
-  Future<void> _saveTheme() async {
-    // Theme is optional — user can skip and just move on.
-    if (_selectedThemeId == null) {
-      _goToStep(2);
-      return;
-    }
-    setState(() => _isSaving = true);
-    try {
-      await BackendShopRepository().updateShop(ShopUpdateRequest(
-        name: _nameCtrl.text.trim(),
-        description: _descCtrl.text.trim(),
-        domain: _domainCtrl.text.trim().isEmpty ? null : _domainCtrl.text.trim(),
-        themeId: _selectedThemeId,
-      ));
-      if (!mounted) return;
-      _goToStep(2);
-    } catch (e) {
-      if (!mounted) return;
-      _snack('Could not save theme selection: $e', error: true);
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  // ── Step 3 submit: appearance, then move on ──
-  Future<void> _finishAppearance() async {
-    if (!_isValidHex(_primaryColorCtrl.text) || !_isValidHex(_secondaryColorCtrl.text)) {
-      _snack('Colours must be valid hex codes, e.g. #3A7D44', error: true);
-      return;
-    }
-    setState(() => _isSaving = true);
-    try {
-      try {
-        await BackendShopRepository().updateThemeSettings(ThemeSettingsUpdateRequest(
-          primaryColor: _primaryColorCtrl.text.trim(),
-          secondaryColor: _secondaryColorCtrl.text.trim(),
-          fontFamily: _fontFamilyCtrl.text.trim(),
-          logoBytes: _logoBytes,
-          logoFileName: _logoFileName,
-          bannerBytes: _bannerBytes,
-          bannerFileName: _bannerFileName,
-        ));
-      } catch (_) {
-        if (mounted) _snack('Shop created, but appearance settings couldn\'t be saved. Edit them anytime.', error: true);
-      }
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const OnboardingAddProductPage()),
-      );
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  // ── Mini live preview, shown throughout ──
-  Widget _buildPreview(ColorScheme scheme) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final String name = _nameCtrl.text.trim();
-    final Color primary = _parseHex(_primaryColorCtrl.text, fallback: scheme.primary);
-    final Color secondary = _parseHex(_secondaryColorCtrl.text, fallback: scheme.surface);
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A2A20) : const Color(0xFFE8F5EE),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: primary.withValues(alpha: 0.15)),
-                child: _logoBytes != null
-                    ? ClipOval(child: Image.memory(_logoBytes!, fit: BoxFit.cover))
-                    : Icon(Icons.storefront_outlined, color: primary.withValues(alpha: 0.6), size: 22),
-              ),
-              Positioned(
-                bottom: -2,
-                right: -2,
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(color: secondary, shape: BoxShape.circle, border: Border.all(color: scheme.surface, width: 2)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  name.isEmpty ? 'Your shop name…' : name,
-                  style: AppThemes.poppins(context,
-                      fontSize: 14, fontWeight: FontWeight.w700, color: name.isEmpty ? scheme.onSurface.withValues(alpha: 0.35) : scheme.onSurface),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _shopCreated ? 'Shop created — now make it yours' : 'This is how your shop will look',
-                  style: AppThemes.poppins(context, fontSize: 10.5, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  InputDecoration _fieldDecoration(ColorScheme scheme, {required String label, String? hint, IconData? icon}) {
+  InputDecoration _decoration(
+    ColorScheme scheme, {
+    required String label,
+    required IconData icon,
+    String? hint,
+  }) {
     final OutlineInputBorder border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.7),
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(
+        color: scheme.onSurface.withValues(alpha: 0.14),
+      ),
     );
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.5), fontSize: 13),
-      prefixIcon: icon != null ? Icon(icon, size: 20, color: scheme.primary) : null,
+      prefixIcon: Icon(icon, size: 20, color: scheme.primary),
       filled: true,
-      fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.30),
+      fillColor: scheme.onPrimary.withValues(alpha: 0.04),
       border: border,
       enabledBorder: border,
-      focusedBorder: border.copyWith(borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.65), width: 1.0)),
-      contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-    );
-  }
-
-  // ── Step 1: Shop details ──
-  Widget _buildBasicStep(ColorScheme scheme) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      child: Form(
-        key: _basicFormKey,
-        child: _stepCard(
-          scheme,
-          icon: Icons.storefront_rounded,
-          title: 'Tell us about your shop',
-          subtitle: 'This is how customers and Shikela will identify you.',
-          children: <Widget>[
-            TextFormField(
-              controller: _nameCtrl,
-              decoration: _fieldDecoration(scheme, label: 'Shop name', hint: 'e.g. Bella\'s Boutique', icon: Icons.badge_outlined),
-              validator: (v) => (v == null || v.trim().length < 2) ? 'Enter a shop name (2+ characters)' : null,
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _descCtrl,
-              maxLines: 3,
-              decoration: _fieldDecoration(scheme,
-                  label: 'Description', hint: 'What do you sell? Tell buyers in a sentence or two.', icon: Icons.notes_rounded),
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _domainCtrl,
-              decoration: _fieldDecoration(scheme,
-                  label: 'Custom domain', hint: 'Optional — e.g. bellas-boutique.com', icon: Icons.link_rounded),
-            ),
-            if (_error != null) ...<Widget>[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: scheme.errorContainer.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(12)),
-                child: Row(
-                  children: <Widget>[
-                    Icon(Icons.error_outline_rounded, color: scheme.error, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(_error!, style: TextStyle(color: scheme.error, fontSize: 12.5))),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
+      focusedBorder: border.copyWith(
+        borderSide: BorderSide(color: scheme.primary, width: 1.4),
       ),
     );
   }
 
-  // ── Step 2: Theme ──
-  Widget _buildThemeStep(ColorScheme scheme) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      child: _stepCard(
-        scheme,
-        icon: Icons.palette_outlined,
-        title: 'Pick a look',
-        subtitle: 'A starting point for your storefront layout. You can change this anytime.',
-        children: <Widget>[
-          if (_loadingThemes)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_themesError != null)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(_themesError!, style: AppThemes.poppins(context, fontSize: 12, color: scheme.error)),
-                const SizedBox(height: 8),
-                OutlinedButton(onPressed: _fetchThemes, child: const Text('Retry')),
-              ],
-            )
-          else if (_themes.isEmpty)
-            Text('No themes available yet — you can pick one later from Edit Shop.',
-                style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurfaceVariant))
-          else
-            ...List<Widget>.generate(_themes.length, (int i) {
-              final ShopTheme t = _themes[i];
-              final bool selected = _selectedThemeId == t.id;
-              return GestureDetector(
-                onTap: () => setState(() => _selectedThemeId = t.id),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: selected ? scheme.primary.withValues(alpha: 0.08) : scheme.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.6),
-                      width: selected ? 1.4 : 0.8,
-                    ),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: t.previewImage != null
-                            ? Image.network(t.previewImage!, width: 40, height: 40, fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _themeIconFallback(scheme))
-                            : _themeIconFallback(scheme),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Row(
-                              children: <Widget>[
-                                Text(t.name, style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700)),
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                  decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(4)),
-                                  child: Text('v${t.version}',
-                                      style: AppThemes.poppins(context,
-                                          fontSize: 8, color: scheme.onSurface.withValues(alpha: 0.45), fontWeight: FontWeight.w500)),
-                                ),
-                              ],
-                            ),
-                            if (t.description.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: 2),
-                              Text(t.description,
-                                  style: AppThemes.poppins(context,
-                                      fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.55), fontWeight: FontWeight.w400)),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (selected) Icon(Icons.check_circle_rounded, color: scheme.primary, size: 20),
-                    ],
-                  ),
-                ),
-              );
-            }),
-        ],
-      ),
-    );
-  }
-
-  Widget _themeIconFallback(ColorScheme scheme) {
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-      child: Icon(Icons.web_outlined, color: scheme.primary.withValues(alpha: 0.6), size: 20),
-    );
-  }
-
-  // ── Step 3: Appearance ──
-  Widget _buildAppearanceStep(ColorScheme scheme) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      child: _stepCard(
-        scheme,
-        icon: Icons.brush_outlined,
-        title: 'Make it yours',
-        subtitle: 'Add a logo, banner, and colours — or skip and set these up later.',
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6))),
-                child: ClipOval(
-                  child: _logoBytes != null
-                      ? Image.memory(_logoBytes!, fit: BoxFit.cover)
-                      : Icon(Icons.storefront_outlined, color: scheme.onSurface.withValues(alpha: 0.3), size: 28),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pickLogo,
-                  icon: const Icon(Icons.upload_rounded, size: 15),
-                  label: Text(_logoBytes != null ? 'Change logo' : 'Upload logo',
-                      style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w600)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Text('Banner image', style: AppThemes.poppins(context, fontSize: 12.5, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          GestureDetector(
-            onTap: _pickBanner,
-            child: Container(
-              height: 100,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: scheme.primary.withValues(alpha: 0.20)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: _bannerBytes != null
-                  ? Image.memory(_bannerBytes!, fit: BoxFit.cover)
-                  : Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(Icons.add_photo_alternate_outlined, color: scheme.primary, size: 26),
-                          const SizedBox(height: 6),
-                          Text('Tap to upload banner',
-                              style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w600, color: scheme.primary)),
-                        ],
-                      ),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text('Brand colours', style: AppThemes.poppins(context, fontSize: 12.5, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    TextFormField(
-                      controller: _primaryColorCtrl,
-                      decoration: _fieldDecoration(scheme, label: 'Primary', hint: '#3A7D44'),
-                    ),
-                    if (!_isValidHex(_primaryColorCtrl.text) && _primaryColorCtrl.text.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4, left: 4),
-                        child: Text('Invalid hex',
-                            style: AppThemes.poppins(context, fontSize: 10, color: Colors.red.shade400, fontWeight: FontWeight.w500)),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    TextFormField(
-                      controller: _secondaryColorCtrl,
-                      decoration: _fieldDecoration(scheme, label: 'Secondary', hint: '#FFFFFF'),
-                    ),
-                    if (!_isValidHex(_secondaryColorCtrl.text) && _secondaryColorCtrl.text.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4, left: 4),
-                        child: Text('Invalid hex',
-                            style: AppThemes.poppins(context, fontSize: 10, color: Colors.red.shade400, fontWeight: FontWeight.w500)),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text('Font family', style: AppThemes.poppins(context, fontSize: 12.5, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            initialValue: _fontOptions.contains(_fontFamilyCtrl.text) ? _fontFamilyCtrl.text : _fontOptions.first,
-            isExpanded: true,
-            decoration: _fieldDecoration(scheme, label: 'Font'),
-            items: _fontOptions.map((String f) => DropdownMenuItem<String>(value: f, child: Text(f))).toList(),
-            onChanged: (String? v) {
-              if (v != null) {
-                _fontFamilyCtrl.text = v;
-                setState(() {});
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _stepCard(
-    ColorScheme scheme, {
+  Widget _stepCard({
     required IconData icon,
     required String title,
     required String subtitle,
     required List<Widget> children,
   }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: <BoxShadow>[BoxShadow(color: scheme.primary.withValues(alpha: 0.06), blurRadius: 20, offset: const Offset(0, 6))],
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,7 +645,10 @@ class _CreateShopPageState extends State<CreateShopPage> {
             children: <Widget>[
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Icon(icon, color: scheme.primary, size: 20),
               ),
               const SizedBox(width: 12),
@@ -636,10 +656,24 @@ class _CreateShopPageState extends State<CreateShopPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(title, style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
+                    Text(
+                      title,
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(subtitle,
-                        style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.55), fontWeight: FontWeight.w500)),
+                    Text(
+                      subtitle,
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 11,
+                        color: scheme.onSurface.withValues(alpha: 0.55),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -652,101 +686,509 @@ class _CreateShopPageState extends State<CreateShopPage> {
     );
   }
 
-  // ── Header with progress ──
-  Widget _buildHeader(BuildContext context, ColorScheme scheme) {
-    const List<String> stepLabels = <String>['Shop info', 'Theme', 'Appearance'];
+  Widget _errorBanner(ColorScheme scheme) {
+    if (_error == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              IconButton(onPressed: _back, icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18)),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Text('Let\'s build your shop', style: AppThemes.poppins(context, fontSize: 17, fontWeight: FontWeight.w700)),
+      padding: const EdgeInsets.only(top: 14),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: scheme.errorContainer.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Icon(Icons.error_outline_rounded, color: scheme.error, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _error!,
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 12,
+                  color: scheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (_shopCreated || _bootstrapFailed)
+              TextButton(
+                onPressed: _isSaving ? null : _retryCurrentStep,
+                child: const Text('Retry'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _retryCurrentStep() async {
+    if (_bootstrapFailed) {
+      setState(() {
+        _bootstrapFailed = false;
+        _error = null;
+        _isInitializing = true;
+      });
+      await _restoreDraft();
+    } else if (_currentStep == 1) {
+      await _saveAddress();
+    } else if (_currentStep == 2) {
+      await _savePayment();
+    } else if (_currentStep == 3) {
+      await _saveDelivery();
+    } else {
+      await _createShop();
+    }
+  }
+
+  Widget _basicStep(ColorScheme scheme) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      child: Form(
+        key: _basicFormKey,
+        child: _stepCard(
+          icon: Icons.storefront_rounded,
+          title: 'Tell us about your shop',
+          subtitle: 'Customers see this name and description on your shop page.',
+          children: <Widget>[
+            TextFormField(
+              controller: _nameCtrl,
+              focusNode: _nameFocus,
+              decoration: _decoration(
+                scheme,
+                label: 'Shop name',
+                icon: Icons.storefront_outlined,
+                hint: 'e.g. Bella’s Boutique',
+              ).copyWith(
+                errorText: _fieldErrors['name'] ?? _fieldErrors['shop_name'],
+              ),
+              validator: validateShopName,
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _descriptionCtrl,
+              maxLines: 3,
+              decoration: _decoration(
+                scheme,
+                label: 'Description',
+                icon: Icons.notes_rounded,
+                hint: 'What do you sell?',
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _domainCtrl,
+              focusNode: _domainFocus,
+              decoration: _decoration(
+                scheme,
+                label: 'Shop domain or handle',
+                icon: Icons.link_rounded,
+                hint: 'bellas-boutique',
+              ).copyWith(
+                errorText:
+                    _fieldErrors['domain'] ?? _fieldErrors['custom_domain'],
+              ),
+            ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final bool stackButtons =
+                    constraints.maxWidth < 360 ||
+                    MediaQuery.textScalerOf(context).scale(13) > 13;
+                final Widget logoButton = OutlinedButton.icon(
+                  onPressed: () => _pickImage(true),
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: const Text('Add logo'),
+                );
+                final Widget coverButton = OutlinedButton.icon(
+                  onPressed: () => _pickImage(false),
+                  icon: const Icon(Icons.image_outlined),
+                  label: const Text('Add cover'),
+                );
+                if (stackButtons) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      logoButton,
+                      const SizedBox(height: 8),
+                      coverButton,
+                    ],
+                  );
+                }
+                return Row(
+                  children: <Widget>[
+                    Expanded(child: logoButton),
+                    const SizedBox(width: 10),
+                    Expanded(child: coverButton),
+                  ],
+                );
+              },
+            ),
+            if (_logoBytes != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text('Logo selected', style: TextStyle(color: scheme.primary)),
+              ),
+            if (_bannerBytes != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Cover selected', style: TextStyle(color: scheme.primary)),
+              ),
+            if (_draftStorageWarning)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Text('Your shop draft could not be saved on this device.'),
+              ),
+            if (_hasSavedDraft)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _discardDraft,
+                  child: const Text('Discard saved draft'),
+                ),
+              ),
+            _errorBanner(scheme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _addressStep(ColorScheme scheme) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      child: Form(
+        key: _addressFormKey,
+        child: _stepCard(
+          icon: Icons.location_on_outlined,
+          title: 'Your default shipping address',
+          subtitle:
+              'This saves to your account’s shipping address. Shop pickup locations need backend support.',
+          children: <Widget>[
+            TextFormField(
+              controller: _addressCtrl,
+              focusNode: _addressFocus,
+              maxLines: 3,
+              decoration: _decoration(
+                scheme,
+                label: 'Shipping address on your account',
+                icon: Icons.place_outlined,
+                hint: 'Street, area, city',
+              ).copyWith(
+                errorText: _fieldErrors['full_address'] ??
+                    _fieldErrors['address'],
+              ),
+              validator: (String? value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Enter your shipping address.';
+                }
+                return null;
+              },
+            ),
+            _errorBanner(scheme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _paymentStep(ColorScheme scheme) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      child: Form(
+        key: _paymentFormKey,
+        child: _stepCard(
+          icon: Icons.account_balance_wallet_outlined,
+          title: 'How should you get paid?',
+          subtitle: 'Choose a payout method for money from your sales.',
+          children: <Widget>[
+            DropdownButtonFormField<String>(
+              initialValue: _paymentType,
+              decoration: _decoration(
+                scheme,
+                label: 'Payment method',
+                icon: Icons.payments_outlined,
+              ),
+              items: const <DropdownMenuItem<String>>[
+                DropdownMenuItem(value: 'Telebirr', child: Text('Telebirr')),
+                DropdownMenuItem(value: 'Bank', child: Text('Bank account')),
+              ],
+              onChanged: (String? value) {
+                if (value != null) setState(() => _paymentType = value);
+              },
+            ),
+            const SizedBox(height: 14),
+            if (_paymentType == 'Telebirr')
+              TextFormField(
+                controller: _telebirrCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: _decoration(
+                  scheme,
+                  label: 'Telebirr number',
+                  icon: Icons.phone_android_outlined,
+                ).copyWith(
+                  errorText: _fieldErrors['phone_number'],
+                ),
+                validator: (String? value) =>
+                    value == null || value.trim().isEmpty
+                        ? 'Enter your Telebirr number.'
+                        : null,
+              )
+            else ...<Widget>[
+              TextFormField(
+                controller: _providerCtrl,
+                decoration: _decoration(
+                  scheme,
+                  label: 'Bank name',
+                  icon: Icons.account_balance_outlined,
+                ).copyWith(errorText: _fieldErrors['provider_name']),
+                validator: (String? value) =>
+                    value == null || value.trim().isEmpty
+                        ? 'Enter the bank name.'
+                        : null,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _accountCtrl,
+                focusNode: _paymentFocus,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                decoration: _decoration(
+                  scheme,
+                  label: 'Bank account number',
+                  icon: Icons.credit_card_outlined,
+                ).copyWith(errorText: _fieldErrors['account_number']),
+                validator: (String? value) =>
+                    value == null || value.trim().isEmpty
+                        ? 'Enter the account number.'
+                        : null,
               ),
             ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _isSaving ? null : _skipPayment,
+                child: const Text('Set up later'),
+              ),
+            ),
+            _errorBanner(scheme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _deliveryStep(ColorScheme scheme) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      child: Form(
+        key: _deliveryFormKey,
+        child: _stepCard(
+          icon: Icons.local_shipping_outlined,
+          title: 'How will orders reach buyers?',
+          subtitle: 'Set a delivery area and whether customers can collect.',
+          children: <Widget>[
+            TextFormField(
+              controller: _regionsCtrl,
+              decoration: _decoration(
+                scheme,
+                label: 'Delivery areas',
+                icon: Icons.map_outlined,
+                hint: 'City or regions',
+              ).copyWith(errorText: _fieldErrors['regions']),
+              validator: (String? value) =>
+                  value == null || value.trim().isEmpty
+                      ? 'Enter at least one delivery area.'
+                      : null,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _feeCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: _decoration(
+                scheme,
+                label: 'Delivery fee',
+                icon: Icons.payments_outlined,
+              ).copyWith(errorText: _fieldErrors['fee']),
+              validator: (String? value) {
+                final double? fee = double.tryParse(value?.trim() ?? '');
+                if (fee == null || fee < 0) return 'Enter a valid fee.';
+                return null;
+              },
+            ),
+            Material(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(8),
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _pickupAvailable,
+                onChanged: (bool value) =>
+                    setState(() => _pickupAvailable = value),
+                title: const Text('Customer pickup available'),
+              ),
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: _processingTime,
+              decoration: _decoration(
+                scheme,
+                label: 'Processing time',
+                icon: Icons.schedule_outlined,
+              ),
+              items: const <String>[
+                'Same day',
+                '1 business day',
+                '2 business days',
+                '3 business days',
+              ].map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Text(value),
+                );
+              }).toList(),
+              onChanged: (String? value) {
+                if (value != null) setState(() => _processingTime = value);
+              },
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _isSaving ? null : _skipDelivery,
+                child: const Text('Set up later'),
+              ),
+            ),
+            _errorBanner(scheme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _reviewStep(ColorScheme scheme) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      child: _stepCard(
+        icon: Icons.fact_check_outlined,
+        title: 'Review and finish',
+        subtitle: 'Check the setup details below. You can edit them later.',
+        children: <Widget>[
+          _reviewRow('Shop', _nameCtrl.text.trim(), () => _goToStep(0)),
+          const Divider(),
+          _reviewRow(
+            'Address',
+            _addressCtrl.text.trim().isEmpty ? 'Not set' : _addressCtrl.text.trim(),
+            () => _goToStep(1),
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: List<Widget>.generate(_totalSteps, (int i) {
-              final bool done = i < _currentStep;
-              final bool active = i == _currentStep;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: i == _totalSteps - 1 ? 0 : 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 260),
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: (done || active) ? scheme.primary : scheme.onSurface.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        stepLabels[i],
-                        style: AppThemes.poppins(context,
-                            fontSize: 10,
-                            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                            color: active ? scheme.primary : scheme.onSurface.withValues(alpha: 0.45)),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
+          const Divider(),
+          _reviewRow(
+            'Payment',
+            _paymentType == 'Telebirr'
+                ? (_telebirrCtrl.text.trim().isEmpty
+                    ? 'Set up later'
+                    : 'Telebirr')
+                : (_providerCtrl.text.trim().isEmpty
+                    ? 'Set up later'
+                    : 'Bank account'),
+            () => _goToStep(2),
           ),
-          const SizedBox(height: 6),
+          const Divider(),
+          _reviewRow(
+            'Delivery',
+            _regionsCtrl.text.trim().isEmpty ? 'Set up later' : _regionsCtrl.text.trim(),
+            () => _goToStep(3),
+          ),
+          _errorBanner(scheme),
         ],
       ),
     );
   }
 
-  Widget _buildBottomActions(BuildContext context, ColorScheme scheme) {
-    final bool isLastStep = _currentStep == _totalSteps - 1;
+  Widget _reviewRow(String label, String value, VoidCallback onEdit) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(value),
+            ],
+          ),
+        ),
+        TextButton(onPressed: onEdit, child: const Text('Edit')),
+      ],
+    );
+  }
+
+  Widget _introStep(ColorScheme scheme) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      child: Column(
+        children: <Widget>[
+          _introCard(
+            scheme,
+            icon: Icons.storefront_outlined,
+            title: 'Suppliers',
+            benefit:
+                'Source products from verified suppliers and sell them at your own price.',
+            action: () {
+              _openIntroPage(const SuppliersPage());
+            },
+          ),
+          const SizedBox(height: 12),
+          _introCard(
+            scheme,
+            icon: Icons.campaign_outlined,
+            title: 'Marketers',
+            benefit:
+                'People promote your shop and earn a commission when sales come from their links.',
+            action: () {
+              _openIntroPage(const MarketersPage());
+            },
+          ),
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: () => _finishIntro(seen: true),
+            child: const Text('Maybe later'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _introCard(
+    ColorScheme scheme, {
+    required IconData icon,
+    required String title,
+    required String benefit,
+    required VoidCallback action,
+  }) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surface,
-        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, -4))],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: <Widget>[
-            if (_currentStep > 0)
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _isSaving ? null : _back,
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                  child: Text('Back', style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700)),
-                ),
-              ),
-            if (_currentStep > 0) const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _next,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: _isSaving
-                    ? SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onPrimary))
-                    : Text(
-                        isLastStep ? 'Finish setup' : 'Continue',
-                        style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onPrimary),
-                      ),
-              ),
-            ),
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(icon, color: scheme.primary),
+              const SizedBox(width: 10),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(benefit),
+          const SizedBox(height: 8),
+          TextButton(onPressed: action, child: const Text('Take a look')),
+        ],
       ),
     );
   }
@@ -754,32 +1196,231 @@ class _CreateShopPageState extends State<CreateShopPage> {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color bgTop =
+        isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final List<String> labels = <String>[
+      'Shop',
+      'Address',
+      'Payment',
+      'Delivery',
+      'Review',
+      'Grow',
+    ];
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            _buildHeader(context, scheme),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-              child: _buildPreview(scheme),
-            ),
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(),
-                children: <Widget>[
-                  _buildBasicStep(scheme),
-                  _buildThemeStep(scheme),
-                  _buildAppearanceStep(scheme),
-                ],
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[bgTop, scheme.surface, scheme.surface],
+            stops: const <double>[0.0, 0.24, 1.0],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints constraints) {
+                        final Widget title = Expanded(
+                          child: Text(
+                            'Set up your shop',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        );
+                        final Widget step = Text(
+                          'Step ${_currentStep + 1} of $_totalSteps',
+                          textAlign: TextAlign.right,
+                          maxLines: 2,
+                          style: AppThemes.poppins(
+                            context,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        );
+                        if (constraints.maxWidth < 360) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  IconButton(
+                                    onPressed: _back,
+                                    icon: const Icon(
+                                      Icons.arrow_back_ios_new_rounded,
+                                    ),
+                                  ),
+                                  title,
+                                ],
+                              ),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: step,
+                              ),
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: <Widget>[
+                            IconButton(
+                              onPressed: _back,
+                              icon: const Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                              ),
+                            ),
+                            title,
+                            const SizedBox(width: 8),
+                            step,
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: List<Widget>.generate(_totalSteps, (int i) {
+                        return Expanded(
+                          child: Container(
+                            height: 5,
+                            margin: EdgeInsets.only(
+                              right: i == _totalSteps - 1 ? 0 : 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: i <= _currentStep
+                                  ? scheme.primary
+                                  : scheme.onSurface.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      labels[_currentStep],
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 10,
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: PageView(
+                  controller: _pageController,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: <Widget>[
+                    _basicStep(scheme),
+                    _addressStep(scheme),
+                    _paymentStep(scheme),
+                    _deliveryStep(scheme),
+                    _reviewStep(scheme),
+                    _introStep(scheme),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, -4),
+                    ),
+                  ],
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Row(
+                    children: <Widget>[
+                      if (_currentStep > 0)
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _isSaving ? null : _back,
+                            child: const Text('Back'),
+                          ),
+                        ),
+                      if (_currentStep > 0) const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          onPressed: _isSaving ||
+                                  _isInitializing ||
+                                  _bootstrapFailed
+                              ? null
+                              : _onContinue,
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: _isSaving
+                              ? SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: scheme.onPrimary,
+                                  ),
+                                )
+                              : Text(
+                                  _currentStep == 4
+                                      ? 'Create shop'
+                                      : _currentStep == 5
+                                          ? 'Finish'
+                                          : 'Continue',
+                                  style: AppThemes.poppins(
+                                    context,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.onPrimary,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      bottomNavigationBar: _buildBottomActions(context, scheme),
     );
+  }
+
+  Future<void> _onContinue() async {
+    if (_currentStep == 0) {
+      if (!(_basicFormKey.currentState?.validate() ?? false)) return;
+      await _createShop();
+    } else if (_currentStep == 1) {
+      await _saveAddress();
+    } else if (_currentStep == 2) {
+      await _savePayment();
+    } else if (_currentStep == 3) {
+      await _saveDelivery();
+    } else if (_currentStep == 4) {
+      await _finish();
+    } else {
+      await _finishIntro(seen: true);
+    }
   }
 }

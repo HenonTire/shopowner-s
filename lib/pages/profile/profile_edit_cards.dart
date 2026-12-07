@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shop_manager/theme/app_themes.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 
 // ─────────────────────────────────────────────
 // ENTRY POINT — drop any of these cards into
@@ -29,11 +30,13 @@ class PersonalInfoEditCard extends StatefulWidget {
     required String email,
     required String phone,
     required String username,
-  }) onSave;
+  })
+  onSave;
 
   @override
   State<PersonalInfoEditCard> createState() => _PersonalInfoEditCardState();
 }
+
 class _PersonalInfoEditCardState extends State<PersonalInfoEditCard> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtrl;
@@ -59,9 +62,8 @@ class _PersonalInfoEditCardState extends State<PersonalInfoEditCard> {
     _usernameCtrl.dispose();
     super.dispose();
   }
- 
 
-Future<void> _submit() async {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
@@ -77,12 +79,19 @@ Future<void> _submit() async {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              e.toString().replaceFirst('AuthFailure: ', ''),
-              style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onError),
+              safeUserMessage(e),
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onError,
+              ),
             ),
             backgroundColor: scheme.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -90,6 +99,7 @@ Future<void> _submit() async {
       if (mounted) setState(() => _saving = false);
     }
   }
+
   @override
   Widget build(BuildContext context) {
     return _EditCard(
@@ -158,7 +168,8 @@ class AddressEditCard extends StatefulWidget {
   final Future<void> Function({
     required String shipping,
     required String billing,
-  }) onSave;
+  })
+  onSave;
 
   @override
   State<AddressEditCard> createState() => _AddressEditCardState();
@@ -191,7 +202,9 @@ class _AddressEditCardState extends State<AddressEditCard> {
     try {
       await widget.onSave(
         shipping: _shippingCtrl.text.trim(),
-        billing: _sameBilling ? _shippingCtrl.text.trim() : _billingCtrl.text.trim(),
+        billing: _sameBilling
+            ? _shippingCtrl.text.trim()
+            : _billingCtrl.text.trim(),
       );
     } catch (e) {
       if (mounted) {
@@ -199,12 +212,19 @@ class _AddressEditCardState extends State<AddressEditCard> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              e.toString(),
-              style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onError),
+              safeUserMessage(e),
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onError,
+              ),
             ),
             backgroundColor: scheme.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -243,7 +263,8 @@ class _AddressEditCardState extends State<AddressEditCard> {
                   scale: 0.82,
                   child: Checkbox(
                     value: _sameBilling,
-                    onChanged: (bool? v) => setState(() => _sameBilling = v ?? false),
+                    onChanged: (bool? v) =>
+                        setState(() => _sameBilling = v ?? false),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
@@ -285,6 +306,7 @@ class PaymentEditCard extends StatefulWidget {
     required this.initialMobile,
     required this.initialPayoutBank,
     required this.initialBankAccount,
+    this.hasExistingBankAccount = false,
     required this.isSeller,
     required this.onSave,
   });
@@ -292,12 +314,14 @@ class PaymentEditCard extends StatefulWidget {
   final String initialMobile;
   final String initialPayoutBank;
   final String initialBankAccount;
+  final bool hasExistingBankAccount;
   final bool isSeller;
   final Future<void> Function({
     required String mobile,
     required String payoutBank,
     required String bankAccount,
-  }) onSave;
+  })
+  onSave;
 
   @override
   State<PaymentEditCard> createState() => _PaymentEditCardState();
@@ -315,7 +339,7 @@ class _PaymentEditCardState extends State<PaymentEditCard> {
     super.initState();
     _mobileCtrl = TextEditingController(text: widget.initialMobile);
     _bankNameCtrl = TextEditingController(text: widget.initialPayoutBank);
-    _bankAccountCtrl = TextEditingController(text: widget.initialBankAccount);
+    _bankAccountCtrl = TextEditingController();
   }
 
   @override
@@ -341,12 +365,19 @@ class _PaymentEditCardState extends State<PaymentEditCard> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              e.toString(),
-              style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onError),
+              safeUserMessage(e),
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onError,
+              ),
             ),
             backgroundColor: scheme.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -385,10 +416,18 @@ class _PaymentEditCardState extends State<PaymentEditCard> {
               ),
               _Field(
                 controller: _bankAccountCtrl,
-                label: 'Bank account number',
+                label: widget.hasExistingBankAccount
+                    ? 'Replace bank account number (optional)'
+                    : 'Bank account number',
                 icon: Icons.payments_outlined,
                 keyboardType: TextInputType.number,
-                validator: _requiredValidator('Bank account'),
+                obscureText: true,
+                hint: widget.hasExistingBankAccount
+                    ? 'Leave blank to keep the account on file'
+                    : null,
+                validator: widget.hasExistingBankAccount
+                    ? null
+                    : _requiredValidator('Bank account'),
               ),
             ],
           ],
@@ -422,7 +461,8 @@ class DeliveryEditCard extends StatefulWidget {
     required String fee,
     required bool pickup,
     required String processingTime,
-  }) onSave;
+  })
+  onSave;
 
   @override
   State<DeliveryEditCard> createState() => _DeliveryEditCardState();
@@ -452,7 +492,7 @@ class _DeliveryEditCardState extends State<DeliveryEditCard> {
     super.dispose();
   }
 
-Future<void> _submit() async {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
@@ -468,12 +508,19 @@ Future<void> _submit() async {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              e.toString(),
-              style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onError),
+              safeUserMessage(e),
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onError,
+              ),
             ),
             backgroundColor: scheme.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -505,7 +552,9 @@ Future<void> _submit() async {
               controller: _feeCtrl,
               label: 'Delivery fee (ETB)',
               icon: Icons.sell_outlined,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: <TextInputFormatter>[
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
@@ -515,7 +564,9 @@ Future<void> _submit() async {
             _ToggleRow(
               icon: Icons.shopping_bag_outlined,
               title: 'Pickup availability',
-              subtitle: _pickup ? 'Customers can pick up orders' : 'Pickup is disabled',
+              subtitle: _pickup
+                  ? 'Customers can pick up orders'
+                  : 'Pickup is disabled',
               value: _pickup,
               onChanged: (bool v) => setState(() => _pickup = v),
             ),
@@ -577,12 +628,19 @@ class _NotificationsEditCardState extends State<NotificationsEditCard> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              e.toString(),
-              style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onError),
+              safeUserMessage(e),
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onError,
+              ),
             ),
             backgroundColor: scheme.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -634,10 +692,11 @@ class SecurityEditCard extends StatefulWidget {
   final Future<void> Function({
     required String currentPassword,
     required String newPassword,
-  }) onSave;
+  })
+  onSave;
   final Future<void> Function() onLogoutAll;
-  final Future<void> Function(String password) onDeleteAccount; // now needs the password
-  
+  final Future<void> Function(String password)
+  onDeleteAccount; // now needs the password
 
   @override
   State<SecurityEditCard> createState() => _SecurityEditCardState();
@@ -672,8 +731,17 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setDialogState) {
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-              title: Text('Delete account?', style: AppThemes.poppins(context, fontSize: 16, fontWeight: FontWeight.w700)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              title: Text(
+                'Delete account?',
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               content: Form(
                 key: dialogFormKey,
                 child: Column(
@@ -689,27 +757,44 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
                       controller: pwCtrl,
                       obscureText: obscure,
                       autofocus: true,
-                      decoration:InputDecoration(
-                      labelText: 'Password',
-                      suffixIcon: IconButton(
-                        icon: Icon(obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
-                        onPressed: () => setDialogState(() => obscure = !obscure),
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            obscure
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            size: 18,
+                          ),
+                          onPressed: () =>
+                              setDialogState(() => obscure = !obscure),
+                        ),
+                        filled: false,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: scheme.outlineVariant.withValues(alpha: 0.6),
+                            width: 0.7,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: scheme.outlineVariant.withValues(alpha: 0.6),
+                            width: 0.7,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: scheme.primary.withValues(alpha: 0.65),
+                            width: 1.0,
+                          ),
+                        ),
                       ),
-                      filled: false,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.7),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.7),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.65), width: 1.0),
-                      ),
-                    ),
-                      validator: (String? v) => (v == null || v.isEmpty) ? 'Password is required' : null,
+                      validator: (String? v) => (v == null || v.isEmpty)
+                          ? 'Password is required'
+                          : null,
                     ),
                   ],
                 ),
@@ -717,7 +802,10 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
               actions: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text('Cancel', style: AppThemes.poppins(context, fontSize: 12)),
+                  child: Text(
+                    'Cancel',
+                    style: AppThemes.poppins(context, fontSize: 12),
+                  ),
                 ),
                 TextButton(
                   onPressed: () {
@@ -727,7 +815,12 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
                   },
                   child: Text(
                     'Delete',
-                    style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFFC62828)),
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFC62828),
+                    ),
                   ),
                 ),
               ],
@@ -759,12 +852,19 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              e.toString().replaceFirst('AuthFailure: ', ''),
-              style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onError),
+              safeUserMessage(e),
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onError,
+              ),
             ),
             backgroundColor: scheme.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -792,7 +892,12 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
               icon: Icons.lock_outline_rounded,
               obscureText: !_showCurrent,
               suffixIcon: IconButton(
-                icon: Icon(_showCurrent ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+                icon: Icon(
+                  _showCurrent
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 18,
+                ),
                 onPressed: () => setState(() => _showCurrent = !_showCurrent),
               ),
               validator: _requiredValidator('Current password'),
@@ -803,7 +908,12 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
               icon: Icons.vpn_key_outlined,
               obscureText: !_showNew,
               suffixIcon: IconButton(
-                icon: Icon(_showNew ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+                icon: Icon(
+                  _showNew
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 18,
+                ),
                 onPressed: () => setState(() => _showNew = !_showNew),
               ),
               validator: (String? v) {
@@ -818,7 +928,12 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
               icon: Icons.check_circle_outline_rounded,
               obscureText: !_showConfirm,
               suffixIcon: IconButton(
-                icon: Icon(_showConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+                icon: Icon(
+                  _showConfirm
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 18,
+                ),
                 onPressed: () => setState(() => _showConfirm = !_showConfirm),
               ),
               validator: (String? v) {
@@ -829,7 +944,7 @@ class _SecurityEditCardState extends State<SecurityEditCard> {
             const SizedBox(height: 12),
             const Divider(height: 1),
             const SizedBox(height: 12),
-           _DangerRow(
+            _DangerRow(
               icon: Icons.logout_rounded,
               label: 'Logout from all devices',
               color: scheme.onSurface,
@@ -873,7 +988,8 @@ class PreferencesEditCard extends StatefulWidget {
     required String language,
     required String currency,
     required bool darkMode,
-  }) onSave;
+  })
+  onSave;
   final ValueChanged<bool>? onThemeChanged;
 
   @override
@@ -897,7 +1013,11 @@ class _PreferencesEditCardState extends State<PreferencesEditCard> {
   Future<void> _submit() async {
     setState(() => _saving = true);
     await Future<void>.delayed(const Duration(milliseconds: 500));
-    widget.onSave(language: _language, currency: _currency, darkMode: _darkMode);
+    widget.onSave(
+      language: _language,
+      currency: _currency,
+      darkMode: _darkMode,
+    );
     if (mounted) setState(() => _saving = false);
   }
 
@@ -931,9 +1051,13 @@ class _PreferencesEditCardState extends State<PreferencesEditCard> {
           ),
           const SizedBox(height: 4),
           _ToggleRow(
-            icon: _darkMode ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+            icon: _darkMode
+                ? Icons.dark_mode_outlined
+                : Icons.light_mode_outlined,
             title: 'Dark mode',
-            subtitle: _darkMode ? 'Dark appearance enabled' : 'Light appearance enabled',
+            subtitle: _darkMode
+                ? 'Dark appearance enabled'
+                : 'Light appearance enabled',
             value: _darkMode,
             onChanged: (bool v) {
               setState(() => _darkMode = v);
@@ -1003,7 +1127,11 @@ class _EditCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700),
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -1018,7 +1146,9 @@ class _EditCard extends StatelessWidget {
               onPressed: saving ? null : onSave,
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: saving
                   ? SizedBox(
@@ -1077,7 +1207,9 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color mutedColor = scheme.onSurface.withValues(alpha: isDark ? 0.78 : 0.64);
+    final Color mutedColor = scheme.onSurface.withValues(
+      alpha: isDark ? 0.78 : 0.64,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -1089,33 +1221,57 @@ class _Field extends StatelessWidget {
         inputFormatters: inputFormatters,
         validator: validator,
         onChanged: onChanged,
-        style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600),
+        style: AppThemes.poppins(
+          context,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
-          hintStyle: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.35)),
+          hintStyle: AppThemes.poppins(
+            context,
+            fontSize: 11,
+            color: scheme.onSurface.withValues(alpha: 0.35),
+          ),
           labelStyle: AppThemes.poppins(
             context,
             fontSize: 11,
             fontWeight: FontWeight.w500,
             color: mutedColor,
           ),
-          prefixIcon: Icon(icon, size: 18, color: scheme.onSurface.withValues(alpha: 0.52)),
+          prefixIcon: Icon(
+            icon,
+            size: 18,
+            color: scheme.onSurface.withValues(alpha: 0.52),
+          ),
           suffixIcon: suffixIcon,
           filled: true,
           fillColor: scheme.onPrimary.withValues(alpha: 0.03),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
+            borderSide: BorderSide(
+              color: scheme.onSurface.withValues(alpha: 0.14),
+              width: 0.7,
+            ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
+            borderSide: BorderSide(
+              color: scheme.onSurface.withValues(alpha: 0.14),
+              width: 0.7,
+            ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.40), width: 1),
+            borderSide: BorderSide(
+              color: scheme.primary.withValues(alpha: 0.40),
+              width: 1,
+            ),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
@@ -1125,7 +1281,11 @@ class _Field extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: Color(0xFFC62828), width: 1),
           ),
-          errorStyle: AppThemes.poppins(context, fontSize: 10, color: const Color(0xFFC62828)),
+          errorStyle: AppThemes.poppins(
+            context,
+            fontSize: 10,
+            color: const Color(0xFFC62828),
+          ),
         ),
       ),
     );
@@ -1155,7 +1315,11 @@ class _DropdownField<T> extends StatelessWidget {
     return DropdownButtonFormField<T>(
       initialValue: value,
       isExpanded: true,
-      icon: Icon(Icons.keyboard_arrow_down_rounded, color: scheme.onSurface.withValues(alpha: 0.52), size: 18),
+      icon: Icon(
+        Icons.keyboard_arrow_down_rounded,
+        color: scheme.onSurface.withValues(alpha: 0.52),
+        size: 18,
+      ),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: AppThemes.poppins(
@@ -1164,28 +1328,51 @@ class _DropdownField<T> extends StatelessWidget {
           fontWeight: FontWeight.w500,
           color: scheme.onSurface.withValues(alpha: isDark ? 0.78 : 0.64),
         ),
-        prefixIcon: Icon(icon, size: 18, color: scheme.onSurface.withValues(alpha: 0.52)),
+        prefixIcon: Icon(
+          icon,
+          size: 18,
+          color: scheme.onSurface.withValues(alpha: 0.52),
+        ),
         filled: true,
         fillColor: scheme.onPrimary.withValues(alpha: 0.03),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
+          borderSide: BorderSide(
+            color: scheme.onSurface.withValues(alpha: 0.14),
+            width: 0.7,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
+          borderSide: BorderSide(
+            color: scheme.onSurface.withValues(alpha: 0.14),
+            width: 0.7,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.40), width: 1),
+          borderSide: BorderSide(
+            color: scheme.primary.withValues(alpha: 0.40),
+            width: 1,
+          ),
         ),
       ),
       items: items
           .map(
             (T item) => DropdownMenuItem<T>(
               value: item,
-              child: Text(item.toString(), style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600)),
+              child: Text(
+                item.toString(),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           )
           .toList(),
@@ -1222,7 +1409,14 @@ class _ToggleRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(title, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(
+                  title,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 Text(
                   subtitle,
                   style: AppThemes.poppins(
@@ -1300,10 +1494,18 @@ class _DangerRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: color),
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: color.withValues(alpha: 0.40)),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: color.withValues(alpha: 0.40),
+              ),
             ],
           ),
         ),

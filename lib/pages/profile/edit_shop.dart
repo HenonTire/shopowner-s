@@ -1,9 +1,15 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/models/shop.dart';
 import 'package:shop_manager/services/shop_repository.dart';
+
 // ─── Lightweight models (local, mirrors backend shape) ────────────────────────
 
 class ThemeOption {
@@ -59,7 +65,7 @@ class ShopLocal {
 
 class EditShopPage extends StatefulWidget {
   const EditShopPage({super.key, required this.shop});
-  final Shop shop;   // ← was ShopLocal
+  final Shop shop; // ← was ShopLocal
 
   @override
   State<EditShopPage> createState() => _EditShopPageState();
@@ -76,6 +82,9 @@ class _EditShopPageState extends State<EditShopPage>
   late final TextEditingController _primaryColorCtrl;
   late final TextEditingController _secondaryColorCtrl;
   late final TextEditingController _fontFamilyCtrl;
+  final FocusNode _nameFocus = FocusNode();
+  final FocusNode _domainFocus = FocusNode();
+  Map<String, String> _fieldErrors = <String, String>{};
 
   // Theme
   int? _selectedThemeId;
@@ -87,24 +96,57 @@ class _EditShopPageState extends State<EditShopPage>
   String? _bannerFileName;
 
   bool _isSaving = false;
+  Timer? _draftTimer;
+  bool _draftReady = false;
+  bool _restoringDraft = false;
+  bool _userEditedDraft = false;
+  bool _hasSavedDraft = false;
+  bool _draftStorageWarning = false;
+
+  String get _draftKey => 'shop_edit_form_draft_${widget.shop.id}';
 
   final ImagePicker _picker = ImagePicker();
 
   // Mock themes — replace with API call
   final List<ThemeOption> _availableThemes = const <ThemeOption>[
-    ThemeOption(id: 1, name: 'Minimal', slug: 'minimal',
-        description: 'Clean and simple storefront', version: '1.0'),
-    ThemeOption(id: 2, name: 'Bold Market', slug: 'bold-market',
-        description: 'High contrast, vibrant colours', version: '1.2'),
-    ThemeOption(id: 3, name: 'Elegant', slug: 'elegant',
-        description: 'Sophisticated layout for premium goods', version: '2.0'),
-    ThemeOption(id: 4, name: 'Street', slug: 'street',
-        description: 'Urban vibe for fashion & lifestyle', version: '1.1'),
+    ThemeOption(
+      id: 1,
+      name: 'Minimal',
+      slug: 'minimal',
+      description: 'Clean and simple storefront',
+      version: '1.0',
+    ),
+    ThemeOption(
+      id: 2,
+      name: 'Bold Market',
+      slug: 'bold-market',
+      description: 'High contrast, vibrant colours',
+      version: '1.2',
+    ),
+    ThemeOption(
+      id: 3,
+      name: 'Elegant',
+      slug: 'elegant',
+      description: 'Sophisticated layout for premium goods',
+      version: '2.0',
+    ),
+    ThemeOption(
+      id: 4,
+      name: 'Street',
+      slug: 'street',
+      description: 'Urban vibe for fashion & lifestyle',
+      version: '1.1',
+    ),
   ];
 
   final List<String> _fontOptions = const <String>[
-    'Arial', 'Roboto', 'Poppins', 'Inter',
-    'Merriweather', 'Playfair Display', 'Montserrat',
+    'Arial',
+    'Roboto',
+    'Poppins',
+    'Inter',
+    'Merriweather',
+    'Playfair Display',
+    'Montserrat',
   ];
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────────
@@ -115,23 +157,178 @@ class _EditShopPageState extends State<EditShopPage>
     _tabController = TabController(length: 3, vsync: this);
 
     final Shop s = widget.shop;
-    _nameCtrl          = TextEditingController(text: s.name)         ..addListener(_rebuild);
-    _descCtrl          = TextEditingController(text: s.description)  ..addListener(_rebuild);
-    _domainCtrl        = TextEditingController(text: s.domain ?? '') ..addListener(_rebuild);
-    _primaryColorCtrl  = TextEditingController(
-        text: s.themeSettings.primaryColor)                          ..addListener(_rebuild);
+    _nameCtrl = TextEditingController(text: s.name)
+      ..addListener(() => _onFieldChanged('name'));
+    _descCtrl = TextEditingController(text: s.description)
+      ..addListener(_rebuild);
+    _domainCtrl = TextEditingController(text: s.domain ?? '')
+      ..addListener(() => _onFieldChanged('domain'));
+    _primaryColorCtrl = TextEditingController(
+      text: s.themeSettings.primaryColor,
+    )..addListener(_rebuild);
     _secondaryColorCtrl = TextEditingController(
-        text: s.themeSettings.secondaryColor)                        ..addListener(_rebuild);
-    _fontFamilyCtrl    = TextEditingController(
-        text: s.themeSettings.fontFamily)                            ..addListener(_rebuild);
+      text: s.themeSettings.secondaryColor,
+    )..addListener(_rebuild);
+    _fontFamilyCtrl = TextEditingController(text: s.themeSettings.fontFamily)
+      ..addListener(_rebuild);
 
     _selectedThemeId = s.theme?.id;
+    _restoreDraft();
   }
-  void _rebuild() => setState(() {});
+
+  void _rebuild() {
+    if (!_restoringDraft) {
+      _userEditedDraft = true;
+      _scheduleDraftSave();
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _onFieldChanged(String field) {
+    if (_fieldErrors.containsKey(field)) {
+      setState(() {
+        _fieldErrors = Map<String, String>.of(_fieldErrors)..remove(field);
+      });
+    } else {
+      _rebuild();
+    }
+    _userEditedDraft = true;
+    _scheduleDraftSave();
+  }
+
+  Future<void> _focusFirstInvalidField() async {
+    FocusNode? focus;
+    for (final String key in _fieldErrors.keys) {
+      if (key == 'name' || key == 'shop_name') {
+        focus = _nameFocus;
+        _tabController.animateTo(0);
+        break;
+      }
+      if (key == 'domain' || key == 'custom_domain') {
+        focus = _domainFocus;
+        _tabController.animateTo(0);
+        break;
+      }
+    }
+    if (focus == null) return;
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    focus.requestFocus();
+    final BuildContext? fieldContext = focus.context;
+    if (fieldContext != null && fieldContext.mounted) {
+      await Scrollable.ensureVisible(fieldContext);
+    }
+  }
+
+  Future<void> _restoreDraft() async {
+    try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final String? encoded = preferences.getString(_draftKey);
+      if (encoded != null && !_userEditedDraft) {
+        final Map<String, dynamic> draft =
+            jsonDecode(encoded) as Map<String, dynamic>;
+        _restoringDraft = true;
+        _nameCtrl.text = draft['name'] as String? ?? _nameCtrl.text;
+        _descCtrl.text = draft['description'] as String? ?? _descCtrl.text;
+        _domainCtrl.text = draft['domain'] as String? ?? _domainCtrl.text;
+        _primaryColorCtrl.text =
+            draft['primary_color'] as String? ?? _primaryColorCtrl.text;
+        _secondaryColorCtrl.text =
+            draft['secondary_color'] as String? ?? _secondaryColorCtrl.text;
+        _fontFamilyCtrl.text =
+            draft['font_family'] as String? ?? _fontFamilyCtrl.text;
+        _selectedThemeId = draft['theme_id'] as int? ?? _selectedThemeId;
+        if (mounted) setState(() => _hasSavedDraft = true);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _draftStorageWarning = true);
+    } finally {
+      _restoringDraft = false;
+      _draftReady = true;
+      if (_userEditedDraft) _scheduleDraftSave();
+    }
+  }
+
+  void _scheduleDraftSave() {
+    if (!_draftReady || _restoringDraft) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final SharedPreferences preferences =
+            await SharedPreferences.getInstance();
+        await preferences.setString(
+          _draftKey,
+          jsonEncode(<String, Object?>{
+            'name': _nameCtrl.text,
+            'description': _descCtrl.text,
+            'domain': _domainCtrl.text,
+            'primary_color': _primaryColorCtrl.text,
+            'secondary_color': _secondaryColorCtrl.text,
+            'font_family': _fontFamilyCtrl.text,
+            'theme_id': _selectedThemeId,
+          }),
+        );
+        if (mounted) {
+          setState(() {
+            _hasSavedDraft = true;
+            _draftStorageWarning = false;
+          });
+        }
+      } catch (_) {
+        if (mounted) setState(() => _draftStorageWarning = true);
+      }
+    });
+  }
+
+  Future<void> _discardDraft() async {
+    _draftTimer?.cancel();
+    try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      await preferences.remove(_draftKey);
+      if (!mounted) return;
+      _restoringDraft = true;
+      final Shop shop = widget.shop;
+      _nameCtrl.text = shop.name;
+      _descCtrl.text = shop.description;
+      _domainCtrl.text = shop.domain ?? '';
+      _primaryColorCtrl.text = shop.themeSettings.primaryColor;
+      _secondaryColorCtrl.text = shop.themeSettings.secondaryColor;
+      _fontFamilyCtrl.text = shop.themeSettings.fontFamily;
+      _selectedThemeId = shop.theme?.id;
+      if (mounted) {
+        setState(() {
+          _hasSavedDraft = false;
+          _draftStorageWarning = false;
+        });
+      }
+      _restoringDraft = false;
+    } catch (_) {
+      _restoringDraft = false;
+      if (mounted) setState(() => _draftStorageWarning = true);
+    }
+  }
+
+  Future<void> _clearDraftAfterSave() async {
+    _draftTimer?.cancel();
+    try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      await preferences.remove(_draftKey);
+      if (mounted) setState(() => _hasSavedDraft = false);
+    } catch (_) {
+      if (mounted) setState(() => _draftStorageWarning = true);
+    }
+  }
 
   @override
   void dispose() {
+    _draftTimer?.cancel();
     _tabController.dispose();
+    _nameFocus.dispose();
+    _domainFocus.dispose();
     _nameCtrl.dispose();
     _descCtrl.dispose();
     _domainCtrl.dispose();
@@ -146,10 +343,15 @@ class _EditShopPageState extends State<EditShopPage>
   Future<void> _pickLogo() async {
     try {
       final XFile? f = await _picker.pickImage(
-          source: ImageSource.gallery, imageQuality: 90);
+        source: ImageSource.gallery,
+        imageQuality: 90,
+      );
       if (f == null || !mounted) return;
       final Uint8List bytes = await f.readAsBytes();
-      setState(() { _logoBytes = bytes; _logoFileName = f.name; });
+      setState(() {
+        _logoBytes = bytes;
+        _logoFileName = f.name;
+      });
     } on PlatformException catch (_) {
       _snack('Could not open gallery. Check permissions.');
     }
@@ -158,10 +360,15 @@ class _EditShopPageState extends State<EditShopPage>
   Future<void> _pickBanner() async {
     try {
       final XFile? f = await _picker.pickImage(
-          source: ImageSource.gallery, imageQuality: 85);
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
       if (f == null || !mounted) return;
       final Uint8List bytes = await f.readAsBytes();
-      setState(() { _bannerBytes = bytes; _bannerFileName = f.name; });
+      setState(() {
+        _bannerBytes = bytes;
+        _bannerFileName = f.name;
+      });
     } on PlatformException catch (_) {
       _snack('Could not open gallery. Check permissions.');
     }
@@ -173,7 +380,9 @@ class _EditShopPageState extends State<EditShopPage>
     try {
       final String clean = hex.replaceAll('#', '').trim();
       if (clean.length == 6) return Color(int.parse('FF$clean', radix: 16));
-    } catch (_) {}
+    } catch (_) {
+      // Invalid shop theme values intentionally fall back to a safe colour.
+    }
     return fallback;
   }
 
@@ -182,7 +391,7 @@ class _EditShopPageState extends State<EditShopPage>
 
   // ── Save ──────────────────────────────────────────────────────────────────────
 
-Future<void> _save() async {
+  Future<void> _save() async {
     if (_isSaving) return;
     if (_nameCtrl.text.trim().length < 2) {
       _snack('Shop name must be at least 2 characters.', error: true);
@@ -200,60 +409,84 @@ Future<void> _save() async {
     try {
       final BackendShopRepository repo = BackendShopRepository();
 
-      await repo.updateShop(ShopUpdateRequest(
-        name: _nameCtrl.text.trim(),
-        description: _descCtrl.text.trim(),
-        domain: _domainCtrl.text.trim().isEmpty ? null : _domainCtrl.text.trim(),
-      ));
+      await repo.updateShop(
+        ShopUpdateRequest(
+          name: _nameCtrl.text.trim(),
+          description: _descCtrl.text.trim(),
+          domain: _domainCtrl.text.trim().isEmpty
+              ? null
+              : _domainCtrl.text.trim(),
+        ),
+      );
 
-      await repo.updateThemeSettings(ThemeSettingsUpdateRequest(
-        primaryColor: _primaryColorCtrl.text.trim(),
-        secondaryColor: _secondaryColorCtrl.text.trim(),
-        fontFamily: _fontFamilyCtrl.text.trim(),
-        logoBytes: _logoBytes,
-        logoFileName: _logoFileName,
-        bannerBytes: _bannerBytes,
-        bannerFileName: _bannerFileName,
-      ));
+      await repo.updateThemeSettings(
+        ThemeSettingsUpdateRequest(
+          primaryColor: _primaryColorCtrl.text.trim(),
+          secondaryColor: _secondaryColorCtrl.text.trim(),
+          fontFamily: _fontFamilyCtrl.text.trim(),
+          logoBytes: _logoBytes,
+          logoFileName: _logoFileName,
+          bannerBytes: _bannerBytes,
+          bannerFileName: _bannerFileName,
+        ),
+      );
 
+      if (!mounted) return;
+      await _clearDraftAfterSave();
       if (!mounted) return;
       _snack('Shop updated successfully!');
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      _snack('Failed: $e', error: true);
+      if (e is AppException && e.fieldErrors.isNotEmpty) {
+        setState(() => _fieldErrors = e.fieldErrors);
+        _focusFirstInvalidField();
+      }
+      _snack(safeUserMessage(e), error: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
-void _snack(String msg, {bool error = false}) {
-  final ColorScheme s = Theme.of(context).colorScheme;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content: Text(msg,
-        style: AppThemes.poppins(context,
+  void _snack(String msg, {bool error = false}) {
+    final ColorScheme s = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          msg,
+          style: AppThemes.poppins(
+            context,
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: error ? Colors.red.shade100 : s.onInverseSurface)),
-    backgroundColor: error ? Colors.red.shade800 : s.inverseSurface,
-  ));
-}
+            color: error ? Colors.red.shade100 : s.onInverseSurface,
+          ),
+        ),
+        backgroundColor: error ? Colors.red.shade800 : s.inverseSurface,
+      ),
+    );
+  }
 
   // ── Live preview ──────────────────────────────────────────────────────────────
 
   Widget _buildPreview() {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final String name   = _nameCtrl.text.trim();
+    final String name = _nameCtrl.text.trim();
     final String domain = _domainCtrl.text.trim();
-    final Color primary = _parseHex(_primaryColorCtrl.text,
-        fallback: scheme.primary);
-    final Color secondary = _parseHex(_secondaryColorCtrl.text,
-        fallback: scheme.surface);
+    final Color primary = _parseHex(
+      _primaryColorCtrl.text,
+      fallback: scheme.primary,
+    );
+    final Color secondary = _parseHex(
+      _secondaryColorCtrl.text,
+      fallback: scheme.surface,
+    );
     final ThemeOption? selectedTheme = _availableThemes
         .cast<ThemeOption?>()
-        .firstWhere((ThemeOption? t) => t?.id == _selectedThemeId,
-            orElse: () => null);
+        .firstWhere(
+          (ThemeOption? t) => t?.id == _selectedThemeId,
+          orElse: () => null,
+        );
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
@@ -265,7 +498,6 @@ void _snack(String msg, {bool error = false}) {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-
           // Preview label
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -277,29 +509,42 @@ void _snack(String msg, {bool error = false}) {
                     color: scheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(7),
                   ),
-                  child: Icon(Icons.storefront_outlined,
-                      size: 14, color: scheme.primary),
+                  child: Icon(
+                    Icons.storefront_outlined,
+                    size: 14,
+                    color: scheme.primary,
+                  ),
                 ),
                 const SizedBox(width: 7),
-                Text('Shop Preview',
-                    style: AppThemes.poppins(context,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: scheme.primary)),
+                Text(
+                  'Shop Preview',
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
+                ),
                 const Spacer(),
                 if (selectedTheme != null)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text(selectedTheme.name,
-                        style: AppThemes.poppins(context,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: primary)),
+                    child: Text(
+                      selectedTheme.name,
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: primary,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -324,64 +569,65 @@ void _snack(String msg, {bool error = false}) {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-
                   // Banner
                   // Banner
-Stack(
-  clipBehavior: Clip.none,   // ← add this line
-  children: <Widget>[
-    Container(
-      height: 80,
-      width: double.infinity,
-      color: primary.withValues(alpha: 0.15),
-      child: _bannerBytes != null
-          ? Image.memory(_bannerBytes!,
-              fit: BoxFit.cover,
-              width: double.infinity)
-          : widget.shop.themeSettings.bannerImage != null
-              ? Image.network(
-                  widget.shop.themeSettings.bannerImage!,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  errorBuilder: (_, __, ___) =>
-                      _bannerPlaceholder(primary),
-                )
-              : _bannerPlaceholder(primary),
-    ),
-    // Logo overlay
-    Positioned(
-      bottom: -20,
-      left: 14,
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: secondary,
-          shape: BoxShape.circle,
-          border: Border.all(color: scheme.surface, width: 3),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 6,
-            ),
-          ],
-        ),
-        child: ClipOval(
-          child: _logoBytes != null
-              ? Image.memory(_logoBytes!, fit: BoxFit.cover)
-              : widget.shop.themeSettings.logo != null
-                  ? Image.network(
-                      widget.shop.themeSettings.logo!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          _logoPlaceholder(primary),
-                    )
-                  : _logoPlaceholder(primary),
-        ),
-      ),
-    ),
-  ],
-),
+                  Stack(
+                    clipBehavior: Clip.none, // ← add this line
+                    children: <Widget>[
+                      Container(
+                        height: 80,
+                        width: double.infinity,
+                        color: primary.withValues(alpha: 0.15),
+                        child: _bannerBytes != null
+                            ? Image.memory(
+                                _bannerBytes!,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                              )
+                            : widget.shop.themeSettings.bannerImage != null
+                            ? Image.network(
+                                widget.shop.themeSettings.bannerImage!,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                errorBuilder: (_, __, ___) =>
+                                    _bannerPlaceholder(primary),
+                              )
+                            : _bannerPlaceholder(primary),
+                      ),
+                      // Logo overlay
+                      Positioned(
+                        bottom: -20,
+                        left: 14,
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: secondary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: scheme.surface, width: 3),
+                            boxShadow: <BoxShadow>[
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                          child: ClipOval(
+                            child: _logoBytes != null
+                                ? Image.memory(_logoBytes!, fit: BoxFit.cover)
+                                : widget.shop.themeSettings.logo != null
+                                ? Image.network(
+                                    widget.shop.themeSettings.logo!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        _logoPlaceholder(primary),
+                                  )
+                                : _logoPlaceholder(primary),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
 
                   const SizedBox(height: 28),
 
@@ -393,60 +639,75 @@ Stack(
                       children: <Widget>[
                         Text(
                           name.isEmpty ? 'Your shop name...' : name,
-                          style: AppThemes.poppins(context,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: name.isEmpty
-                                  ? scheme.onSurface.withValues(alpha: 0.28)
-                                  : scheme.onSurface),
+                          style: AppThemes.poppins(
+                            context,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: name.isEmpty
+                                ? scheme.onSurface.withValues(alpha: 0.28)
+                                : scheme.onSurface,
+                          ),
                         ),
                         if (domain.isNotEmpty) ...<Widget>[
                           const SizedBox(height: 2),
                           Row(
                             children: <Widget>[
-                              Icon(Icons.link_rounded,
-                                  size: 11,
-                                  color: primary.withValues(alpha: 0.7)),
+                              Icon(
+                                Icons.link_rounded,
+                                size: 11,
+                                color: primary.withValues(alpha: 0.7),
+                              ),
                               const SizedBox(width: 3),
-                              Text(domain,
-                                  style: AppThemes.poppins(context,
-                                      fontSize: 10,
-                                      color: primary.withValues(alpha: 0.7),
-                                      fontWeight: FontWeight.w500)),
+                              Text(
+                                domain,
+                                style: AppThemes.poppins(
+                                  context,
+                                  fontSize: 10,
+                                  color: primary.withValues(alpha: 0.7),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                             ],
                           ),
                         ],
                         const SizedBox(height: 6),
                         if (_descCtrl.text.trim().isNotEmpty)
-                          Text(_descCtrl.text.trim(),
-                              style: AppThemes.poppins(context,
-                                  fontSize: 10,
-                                  color: scheme.onSurface.withValues(alpha: 0.55),
-                                  fontWeight: FontWeight.w400),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis),
+                          Text(
+                            _descCtrl.text.trim(),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 10,
+                              color: scheme.onSurface.withValues(alpha: 0.55),
+                              fontWeight: FontWeight.w400,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         const SizedBox(height: 10),
                         // Colour swatches
                         Row(
                           children: <Widget>[
                             _swatch(primary, 'Primary'),
                             const SizedBox(width: 8),
-                            _swatch(secondary, 'Secondary',
-                                bordered: true),
+                            _swatch(secondary, 'Secondary', bordered: true),
                             const Spacer(),
                             Text(
                               _fontFamilyCtrl.text.trim().isEmpty
                                   ? 'Arial'
                                   : _fontFamilyCtrl.text.trim(),
-                              style: AppThemes.poppins(context,
-                                  fontSize: 9,
-                                  color: scheme.onSurface.withValues(alpha: 0.4),
-                                  fontWeight: FontWeight.w500),
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 9,
+                                color: scheme.onSurface.withValues(alpha: 0.4),
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                             const SizedBox(width: 4),
-                            Icon(Icons.text_fields_rounded,
-                                size: 12,
-                                color: scheme.onSurface.withValues(alpha: 0.35)),
+                            Icon(
+                              Icons.text_fields_rounded,
+                              size: 12,
+                              color: scheme.onSurface.withValues(alpha: 0.35),
+                            ),
                           ],
                         ),
                       ],
@@ -462,14 +723,20 @@ Stack(
   }
 
   Widget _bannerPlaceholder(Color primary) => Center(
-        child: Icon(Icons.panorama_outlined,
-            color: primary.withValues(alpha: 0.25), size: 32),
-      );
+    child: Icon(
+      Icons.panorama_outlined,
+      color: primary.withValues(alpha: 0.25),
+      size: 32,
+    ),
+  );
 
   Widget _logoPlaceholder(Color primary) => Center(
-        child: Icon(Icons.storefront_outlined,
-            color: primary.withValues(alpha: 0.5), size: 22),
-      );
+    child: Icon(
+      Icons.storefront_outlined,
+      color: primary.withValues(alpha: 0.5),
+      size: 22,
+    ),
+  );
 
   Widget _swatch(Color color, String label, {bool bordered = false}) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -488,11 +755,15 @@ Stack(
           ),
         ),
         const SizedBox(width: 4),
-        Text(label,
-            style: AppThemes.poppins(context,
-                fontSize: 9,
-                color: scheme.onSurface.withValues(alpha: 0.45),
-                fontWeight: FontWeight.w500)),
+        Text(
+          label,
+          style: AppThemes.poppins(
+            context,
+            fontSize: 9,
+            color: scheme.onSurface.withValues(alpha: 0.45),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     );
   }
@@ -514,9 +785,14 @@ Stack(
             child: Icon(icon, size: 16, color: scheme.primary),
           ),
           const SizedBox(width: 8),
-          Text(title,
-              style: AppThemes.poppins(context,
-                  fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(
+            title,
+            style: AppThemes.poppins(
+              context,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
@@ -551,7 +827,11 @@ Stack(
               _sectionHeader('Shop Info', Icons.store_outlined),
               TextFormField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(labelText: 'Shop name *'),
+                focusNode: _nameFocus,
+                decoration: InputDecoration(
+                  labelText: 'Shop name *',
+                  errorText: _fieldErrors['name'] ?? _fieldErrors['shop_name'],
+                ),
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -565,14 +845,21 @@ Stack(
               const SizedBox(height: 12),
               TextFormField(
                 controller: _domainCtrl,
+                focusNode: _domainFocus,
                 decoration: InputDecoration(
                   labelText: 'Custom domain',
+                  errorText:
+                      _fieldErrors['domain'] ?? _fieldErrors['custom_domain'],
                   hintText: 'myshop.shikela.com',
                   hintStyle: TextStyle(
-                      fontSize: 11,
-                      color: scheme.onSurface.withValues(alpha: 0.35)),
-                  prefixIcon: Icon(Icons.link_rounded,
-                      size: 17, color: scheme.onSurface.withValues(alpha: 0.45)),
+                    fontSize: 11,
+                    color: scheme.onSurface.withValues(alpha: 0.35),
+                  ),
+                  prefixIcon: Icon(
+                    Icons.link_rounded,
+                    size: 17,
+                    color: scheme.onSurface.withValues(alpha: 0.45),
+                  ),
                 ),
               ),
             ],
@@ -625,9 +912,11 @@ Stack(
                             color: scheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Icon(Icons.web_outlined,
-                              color: scheme.primary.withValues(alpha: 0.6),
-                              size: 20),
+                          child: Icon(
+                            Icons.web_outlined,
+                            color: scheme.primary.withValues(alpha: 0.6),
+                            size: 20,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -636,41 +925,61 @@ Stack(
                             children: <Widget>[
                               Row(
                                 children: <Widget>[
-                                  Text(t.name,
-                                      style: AppThemes.poppins(context,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700)),
+                                  Text(
+                                    t.name,
+                                    style: AppThemes.poppins(
+                                      context,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                   const SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 5, vertical: 1),
+                                      horizontal: 5,
+                                      vertical: 1,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color:
-                                          scheme.onSurface.withValues(alpha: 0.07),
+                                      color: scheme.onSurface.withValues(
+                                        alpha: 0.07,
+                                      ),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
-                                    child: Text('v${t.version}',
-                                        style: AppThemes.poppins(context,
-                                            fontSize: 8,
-                                            color: scheme.onSurface
-                                                .withValues(alpha: 0.45),
-                                            fontWeight: FontWeight.w500)),
+                                    child: Text(
+                                      'v${t.version}',
+                                      style: AppThemes.poppins(
+                                        context,
+                                        fontSize: 8,
+                                        color: scheme.onSurface.withValues(
+                                          alpha: 0.45,
+                                        ),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 2),
-                              Text(t.description,
-                                  style: AppThemes.poppins(context,
-                                      fontSize: 10,
-                                      color:
-                                          scheme.onSurface.withValues(alpha: 0.55),
-                                      fontWeight: FontWeight.w400)),
+                              Text(
+                                t.description,
+                                style: AppThemes.poppins(
+                                  context,
+                                  fontSize: 10,
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
                             ],
                           ),
                         ),
                         if (selected)
-                          Icon(Icons.check_circle_rounded,
-                              color: scheme.primary, size: 20),
+                          Icon(
+                            Icons.check_circle_rounded,
+                            color: scheme.primary,
+                            size: 20,
+                          ),
                       ],
                     ),
                   ),
@@ -690,7 +999,6 @@ Stack(
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: <Widget>[
-
         // ── Logo ────────────────────────────────────────────────────────────
         _card(
           child: Column(
@@ -706,23 +1014,26 @@ Stack(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                          color: scheme.onSurface.withValues(alpha: 0.12)),
+                        color: scheme.onSurface.withValues(alpha: 0.12),
+                      ),
                     ),
                     child: ClipOval(
                       child: _logoBytes != null
                           ? Image.memory(_logoBytes!, fit: BoxFit.cover)
                           : widget.shop.themeSettings.logo != null
-                              ? Image.network(
-                                  widget.shop.themeSettings.logo!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Icon(
-                                      Icons.storefront_outlined,
-                                      color:
-                                          scheme.onSurface.withValues(alpha: 0.3)),
-                                )
-                              : Icon(Icons.storefront_outlined,
-                                  color: scheme.onSurface.withValues(alpha: 0.3),
-                                  size: 30),
+                          ? Image.network(
+                              widget.shop.themeSettings.logo!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
+                                Icons.storefront_outlined,
+                                color: scheme.onSurface.withValues(alpha: 0.3),
+                              ),
+                            )
+                          : Icon(
+                              Icons.storefront_outlined,
+                              color: scheme.onSurface.withValues(alpha: 0.3),
+                              size: 30,
+                            ),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -730,27 +1041,41 @@ Stack(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text('Shop logo',
-                            style: AppThemes.poppins(context,
-                                fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(
+                          'Shop logo',
+                          style: AppThemes.poppins(
+                            context,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         const SizedBox(height: 3),
-                        Text('Square image recommended.\nDisplayed as a circle.',
-                            style: AppThemes.poppins(context,
-                                fontSize: 10,
-                                color: scheme.onSurface.withValues(alpha: 0.5),
-                                fontWeight: FontWeight.w400)),
+                        Text(
+                          'Square image recommended.\nDisplayed as a circle.',
+                          style: AppThemes.poppins(
+                            context,
+                            fontSize: 10,
+                            color: scheme.onSurface.withValues(alpha: 0.5),
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: _pickLogo,
                           icon: const Icon(Icons.upload_rounded, size: 15),
                           label: Text(
                             _logoBytes != null ? 'Change logo' : 'Upload logo',
-                            style: AppThemes.poppins(context,
-                                fontSize: 11, fontWeight: FontWeight.w600),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                           ),
                         ),
                       ],
@@ -777,7 +1102,8 @@ Stack(
                     color: scheme.primary.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: scheme.primary.withValues(alpha: 0.20)),
+                      color: scheme.primary.withValues(alpha: 0.20),
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: _bannerBytes != null
@@ -794,45 +1120,56 @@ Stack(
                                   color: Colors.black54,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.edit_rounded,
-                                    size: 14, color: Colors.white),
+                                child: const Icon(
+                                  Icons.edit_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ],
                         )
                       : widget.shop.themeSettings.bannerImage != null
-                          ? Stack(
-                              fit: StackFit.expand,
-                              children: <Widget>[
-                                Image.network(
-                                    widget.shop.themeSettings.bannerImage!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        _bannerUploadHint(scheme)),
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.black54,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(Icons.edit_rounded,
-                                        size: 14, color: Colors.white),
-                                  ),
+                      ? Stack(
+                          fit: StackFit.expand,
+                          children: <Widget>[
+                            Image.network(
+                              widget.shop.themeSettings.bannerImage!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  _bannerUploadHint(scheme),
+                            ),
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                  color: Colors.black54,
+                                  shape: BoxShape.circle,
                                 ),
-                              ],
-                            )
-                          : _bannerUploadHint(scheme),
+                                child: const Icon(
+                                  Icons.edit_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : _bannerUploadHint(scheme),
                 ),
               ),
               const SizedBox(height: 6),
-              Text('Recommended: 1200 × 300 px',
-                  style: AppThemes.poppins(context,
-                      fontSize: 9,
-                      color: scheme.onSurface.withValues(alpha: 0.4),
-                      fontWeight: FontWeight.w500)),
+              Text(
+                'Recommended: 1200 × 300 px',
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 9,
+                  color: scheme.onSurface.withValues(alpha: 0.4),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
           ),
         ),
@@ -861,11 +1198,13 @@ Stack(
                                 height: 22,
                                 decoration: BoxDecoration(
                                   color: _parseHex(
-                                      _primaryColorCtrl.text,
-                                      fallback: Colors.black),
+                                    _primaryColorCtrl.text,
+                                    fallback: Colors.black,
+                                  ),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                      color: Colors.black.withValues(alpha: 0.1)),
+                                    color: Colors.black.withValues(alpha: 0.1),
+                                  ),
                                 ),
                               ),
                             ),
@@ -875,11 +1214,15 @@ Stack(
                             _primaryColorCtrl.text.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 4, left: 4),
-                            child: Text('Invalid hex',
-                                style: AppThemes.poppins(context,
-                                    fontSize: 10,
-                                    color: Colors.red.shade400,
-                                    fontWeight: FontWeight.w500)),
+                            child: Text(
+                              'Invalid hex',
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 10,
+                                color: Colors.red.shade400,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -901,11 +1244,13 @@ Stack(
                                 height: 22,
                                 decoration: BoxDecoration(
                                   color: _parseHex(
-                                      _secondaryColorCtrl.text,
-                                      fallback: Colors.white),
+                                    _secondaryColorCtrl.text,
+                                    fallback: Colors.white,
+                                  ),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                      color: Colors.black.withValues(alpha: 0.1)),
+                                    color: Colors.black.withValues(alpha: 0.1),
+                                  ),
                                 ),
                               ),
                             ),
@@ -915,11 +1260,15 @@ Stack(
                             _secondaryColorCtrl.text.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 4, left: 4),
-                            child: Text('Invalid hex',
-                                style: AppThemes.poppins(context,
-                                    fontSize: 10,
-                                    color: Colors.red.shade400,
-                                    fontWeight: FontWeight.w500)),
+                            child: Text(
+                              'Invalid hex',
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 10,
+                                color: Colors.red.shade400,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -943,8 +1292,10 @@ Stack(
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Font'),
                 items: _fontOptions
-                    .map((String f) =>
-                        DropdownMenuItem<String>(value: f, child: Text(f)))
+                    .map(
+                      (String f) =>
+                          DropdownMenuItem<String>(value: f, child: Text(f)),
+                    )
                     .toList(),
                 onChanged: (String? v) {
                   if (v != null) {
@@ -961,20 +1312,27 @@ Stack(
   }
 
   Widget _bannerUploadHint(ColorScheme scheme) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(Icons.add_photo_alternate_outlined,
-                color: scheme.primary, size: 28),
-            const SizedBox(height: 6),
-            Text('Tap to upload banner',
-                style: AppThemes.poppins(context,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.primary)),
-          ],
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(
+          Icons.add_photo_alternate_outlined,
+          color: scheme.primary,
+          size: 28,
         ),
-      );
+        const SizedBox(height: 6),
+        Text(
+          'Tap to upload banner',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: scheme.primary,
+          ),
+        ),
+      ],
+    ),
+  );
 
   // ── Main build ────────────────────────────────────────────────────────────────
 
@@ -982,32 +1340,41 @@ Stack(
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop    = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
 
     final InputDecorationTheme inputTheme = InputDecorationTheme(
       filled: true,
       fillColor: scheme.onPrimary.withValues(alpha: 0.04),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      labelStyle: AppThemes.poppins(context,
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: scheme.onSurface.withValues(alpha: 0.64)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      labelStyle: AppThemes.poppins(
+        context,
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        color: scheme.onSurface.withValues(alpha: 0.64),
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
-            color: scheme.onSurface.withValues(alpha: 0.15), width: 0.8),
+          color: scheme.onSurface.withValues(alpha: 0.15),
+          width: 0.8,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
-            color: scheme.onSurface.withValues(alpha: 0.15), width: 0.8),
+          color: scheme.onSurface.withValues(alpha: 0.15),
+          width: 0.8,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
-            color: scheme.primary.withValues(alpha: 0.50), width: 1),
+          color: scheme.primary.withValues(alpha: 0.50),
+          width: 1,
+        ),
       ),
     );
 
@@ -1024,11 +1391,9 @@ Stack(
         ),
         child: SafeArea(
           child: Theme(
-            data: Theme.of(context)
-                .copyWith(inputDecorationTheme: inputTheme),
+            data: Theme.of(context).copyWith(inputDecorationTheme: inputTheme),
             child: Column(
               children: <Widget>[
-
                 // ── Top bar ─────────────────────────────────────────────────
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 12, 16, 0),
@@ -1036,24 +1401,33 @@ Stack(
                     children: <Widget>[
                       IconButton(
                         onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                            size: 18),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 18,
+                        ),
                       ),
                       const SizedBox(width: 2),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Text('Edit Shop',
-                                style: AppThemes.poppins(context,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700)),
-                            Text('Changes apply to your storefront.',
-                                style: AppThemes.poppins(context,
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w500,
-                                    color:
-                                        scheme.onSurface.withValues(alpha: 0.55))),
+                            Text(
+                              'Edit Shop',
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'Changes apply to your storefront.',
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 8,
+                                fontWeight: FontWeight.w500,
+                                color: scheme.onSurface.withValues(alpha: 0.55),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -1062,7 +1436,9 @@ Stack(
                         onPressed: _isSaving ? null : _save,
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 18, vertical: 10),
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
                         ),
                         child: _isSaving
                             ? SizedBox(
@@ -1073,16 +1449,36 @@ Stack(
                                   color: scheme.onPrimary,
                                 ),
                               )
-                            : Text('Save',
-                                style: AppThemes.poppins(context,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: scheme.onPrimary)),
+                            : Text(
+                                'Save',
+                                style: AppThemes.poppins(
+                                  context,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: scheme.onPrimary,
+                                ),
+                              ),
                       ),
                     ],
                   ),
                 ),
 
+                if (_draftStorageWarning)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Your shop draft could not be saved on this device.',
+                      style: TextStyle(color: scheme.error, fontSize: 12),
+                    ),
+                  ),
+                if (_hasSavedDraft)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _discardDraft,
+                      child: const Text('Discard saved draft'),
+                    ),
+                  ),
                 const SizedBox(height: 14),
 
                 // ── Live preview ────────────────────────────────────────────
@@ -1114,12 +1510,19 @@ Stack(
                       indicatorSize: TabBarIndicatorSize.tab,
                       dividerColor: Colors.transparent,
                       labelColor: scheme.primary,
-                      unselectedLabelColor:
-                          scheme.onSurface.withValues(alpha: 0.5),
-                      labelStyle: AppThemes.poppins(context,
-                          fontSize: 11, fontWeight: FontWeight.w700),
-                      unselectedLabelStyle: AppThemes.poppins(context,
-                          fontSize: 11, fontWeight: FontWeight.w500),
+                      unselectedLabelColor: scheme.onSurface.withValues(
+                        alpha: 0.5,
+                      ),
+                      labelStyle: AppThemes.poppins(
+                        context,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      unselectedLabelStyle: AppThemes.poppins(
+                        context,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
                       padding: const EdgeInsets.all(4),
                       tabs: const <Tab>[
                         Tab(text: 'Info'),

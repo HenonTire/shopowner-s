@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 import 'package:shop_manager/models/dashboard_drawer_models.dart';
 import 'package:shop_manager/models/shop.dart';
 import 'package:shop_manager/pages/add_marketer_contract_page.dart';
@@ -6,12 +7,15 @@ import 'package:shop_manager/pages/add_product_page.dart';
 import 'package:shop_manager/pages/earnings_payouts_page.dart';
 import 'package:shop_manager/pages/inventory_page.dart';
 import 'package:shop_manager/pages/marketer_contracts_page.dart';
+import 'package:shop_manager/pages/marketers_page.dart';
 import 'package:shop_manager/pages/profile/edit_shop.dart';
 import 'package:shop_manager/pages/profile/profile_page.dart';
 import 'package:shop_manager/pages/welcome.dart';
 import 'package:shop_manager/pages/suppliers_page.dart';
 import 'package:shop_manager/services/auth_service.dart';
 import 'package:shop_manager/services/shop_repository.dart';
+
+bool _logoutInProgress = false;
 
 Future<void> handleDashboardDrawerItemTap(
   BuildContext context,
@@ -51,6 +55,11 @@ Future<void> handleDashboardDrawerItemTap(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const SuppliersPage()));
       return;
+    case DashboardDrawerItemId.hireMarketers:
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const MarketersPage()),
+      );
+      return;
     case DashboardDrawerItemId.contractsAndAgreements:
       Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const MarketerContractsPage()),
@@ -63,13 +72,16 @@ Future<void> handleDashboardDrawerItemTap(
       );
       return;
     case DashboardDrawerItemId.logout:
-      await _logout(context, isDarkMode: isDarkMode, onThemeChanged: onThemeChanged);
+      await _logout(
+        context,
+        isDarkMode: isDarkMode,
+        onThemeChanged: onThemeChanged,
+      );
       return;
-      
+
     case DashboardDrawerItemId.subscriptionVip:
     case DashboardDrawerItemId.orders:
     case DashboardDrawerItemId.analytics:
-    case DashboardDrawerItemId.hireMarketers:
     case DashboardDrawerItemId.campaignAnalytics:
     case DashboardDrawerItemId.salesReports:
     case DashboardDrawerItemId.lowStockAlerts:
@@ -117,10 +129,10 @@ Future<void> handleDashboardQuickActionTap(
         ),
       );
       return;
-    case DashboardQuickActionId.addSupplier:                         // ← MOVED OUT
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const SuppliersPage()),
-      );
+    case DashboardQuickActionId.addSupplier: // ← MOVED OUT
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const SuppliersPage()));
       return;
     case DashboardQuickActionId.createInvoice:
     case DashboardQuickActionId.addExpense:
@@ -143,15 +155,15 @@ Future<void> _openShopPage(BuildContext context) async {
     if (!context.mounted) return;
     Navigator.of(context).pop(); // close loading dialog
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => EditShopPage(shop: shop)),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => EditShopPage(shop: shop)));
   } catch (e) {
     if (!context.mounted) return;
     Navigator.of(context).pop(); // close loading dialog
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Failed to load shop: $e')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(safeUserMessage(e))));
   }
 }
 
@@ -160,7 +172,15 @@ Future<void> _logout(
   required bool isDarkMode,
   required ValueChanged<bool>? onThemeChanged,
 }) async {
-  AuthSessionStore.clear();
+  if (_logoutInProgress) return;
+  _logoutInProgress = true;
+  try {
+    await AuthSessionStore.clear();
+  } catch (_) {
+    // clear() removes in-memory credentials first; still leave authenticated UI.
+  } finally {
+    _logoutInProgress = false;
+  }
 
   if (!context.mounted) return;
   Navigator.of(context).pushAndRemoveUntil(

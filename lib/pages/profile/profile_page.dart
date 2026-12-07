@@ -10,10 +10,12 @@ import 'package:shop_manager/services/shop_repository.dart';
 import 'package:shop_manager/pages/profile/profile_edit.dart';
 import 'package:shop_manager/pages/profile/verify_account.dart';
 import 'package:shop_manager/services/auth_service.dart';
+import 'package:shop_manager/services/app_diagnostics.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/widgets/shop_owner_dashboard_drawer.dart';
 import 'package:shop_manager/services/address_repository.dart';
 import 'package:shop_manager/services/delivery_repository.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({
@@ -75,16 +77,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Future<NotificationSettings>? _notificationFuture;
   void _loadNotifications() {
     setState(() {
-      _notificationFuture = NotificationRepository().fetchMyNotificationSettings();
+      _notificationFuture = NotificationRepository()
+          .fetchMyNotificationSettings();
     });
   }
 
   void _loadProfile() {
-    BackendAuthService().fetchMyProfile().then((_) {
-      if (mounted) setState(() {});
-    }).catchError((Object e) {
-      print('DEBUG profile fetch failed: $e');
-    });
+    BackendAuthService()
+        .fetchMyProfile()
+        .then((_) {
+          if (mounted) setState(() {});
+        })
+        .catchError((Object error) {
+          AppDiagnostics.apiFailure('profile fetch', error.runtimeType);
+        });
   }
 
   Future<AddressPair>? _addressFuture;
@@ -107,8 +113,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     _loadNotifications();
     try {
       await BackendAuthService().fetchMyProfile();
-    } catch (_) {
-      // silently ignore — page just keeps showing whatever data it already has
+    } catch (error) {
+      _showSnack(safeUserMessage(error));
     }
     if (mounted) setState(() {});
   }
@@ -118,13 +124,36 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     return normalized.isEmpty ? fallback : normalized;
   }
 
+  String _maskAccountNumber(String accountNumber) {
+    final String digits = accountNumber.trim();
+    final String lastFour = digits.length <= 4
+        ? digits
+        : digits.substring(digits.length - 4);
+    return '•••• $lastFour';
+  }
+
+  Future<void> _deleteAddress(String type, String label) async {
+    try {
+      await AddressRepository().deleteAddress(type);
+      _loadAddresses();
+      _showSnack('$label removed.');
+    } catch (error) {
+      _showSnack(safeUserMessage(error));
+    }
+  }
+
   void _showSnack(String message) {
     final scheme = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           message,
-          style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onInverseSurface),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: scheme.onInverseSurface,
+          ),
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -133,7 +162,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     );
   }
 
-  void _showAction(String label) => _showSnack('$label is ready for integration.');
+  void _showAction(String label) =>
+      _showSnack('$label is ready for integration.');
 
   Future<void> _navigateToEditShop(Shop? cachedShop) async {
     Shop shop;
@@ -148,20 +178,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       );
       try {
         shop = await BackendShopRepository().fetchMyShop();
-        if (!context.mounted) return;
+        if (!mounted) return;
         Navigator.pop(context);
       } catch (e) {
-        if (!context.mounted) return;
+        if (!mounted) return;
         Navigator.pop(context);
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!context.mounted) return;
-          messenger.showSnackBar(SnackBar(content: Text('Failed to load shop: $e')));
+          if (!mounted) return;
+          messenger.showSnackBar(SnackBar(content: Text(safeUserMessage(e))));
         });
         return;
       }
     }
 
-    if (!context.mounted) return;
+    if (!mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute<void>(builder: (_) => EditShopPage(shop: shop)),
@@ -237,15 +267,24 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
+        borderSide: BorderSide(
+          color: scheme.onSurface.withValues(alpha: 0.14),
+          width: 0.7,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7),
+        borderSide: BorderSide(
+          color: scheme.onSurface.withValues(alpha: 0.14),
+          width: 0.7,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.40), width: 1),
+        borderSide: BorderSide(
+          color: scheme.primary.withValues(alpha: 0.40),
+          width: 1,
+        ),
       ),
     );
   }
@@ -254,7 +293,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
 
     return Scaffold(
@@ -283,30 +324,37 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     _Header(
                       title: 'Profile',
                       subtitle: 'Manage account.',
-                      onMarketersPressed: widget.onOpenMarketers ?? () => _showAction('Marketers'),
-                      onMenuPressed: () => Scaffold.of(scaffoldContext).openEndDrawer(),
+                      onMarketersPressed:
+                          widget.onOpenMarketers ??
+                          () => _showAction('Marketers'),
+                      onMenuPressed: () =>
+                          Scaffold.of(scaffoldContext).openEndDrawer(),
                     ),
                     const SizedBox(height: 14),
 
                     // ── Hero: renders instantly from AuthUser, fills in shop name/logo/banner once shop loads ──
                     FutureBuilder<Shop>(
                       future: _isSeller ? _shopFuture : null,
-                      builder: (BuildContext context, AsyncSnapshot<Shop> snapshot) {
-                        final Shop? shop = snapshot.data;
-                        final String heroName = (shop != null && shop.name.trim().isNotEmpty)
-                            ? shop.name
-                            : _shopName;
-                        return _ProfileHero(
-                          name: heroName,
-                          email: _email,
-                          phone: _phone,
-                          username: _username,
-                          statusLabel: _shopOpen ? 'Seller account' : 'Shop closed',
-                          logoUrl: shop?.themeSettings.logo,
-                          bannerUrl: shop?.themeSettings.bannerImage,
-                          onEdit: () => _navigateToEditShop(shop),
-                        );
-                      },
+                      builder:
+                          (BuildContext context, AsyncSnapshot<Shop> snapshot) {
+                            final Shop? shop = snapshot.data;
+                            final String heroName =
+                                (shop != null && shop.name.trim().isNotEmpty)
+                                ? shop.name
+                                : _shopName;
+                            return _ProfileHero(
+                              name: heroName,
+                              email: _email,
+                              phone: _phone,
+                              username: _username,
+                              statusLabel: _shopOpen
+                                  ? 'Seller account'
+                                  : 'Shop closed',
+                              logoUrl: shop?.themeSettings.logo,
+                              bannerUrl: shop?.themeSettings.bannerImage,
+                              onEdit: () => _navigateToEditShop(shop),
+                            );
+                          },
                     ),
 
                     const SizedBox(height: 12),
@@ -315,11 +363,26 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     _SectionCard(
                       title: 'Personal Information',
                       icon: Icons.person_outline_rounded,
-                      trailing: _CardAction(label: 'Edit', onTap: () => _navigateEdit('personal')),
+                      trailing: _CardAction(
+                        label: 'Edit',
+                        onTap: () => _navigateEdit('personal'),
+                      ),
                       children: <Widget>[
-                        _InfoRow(icon: Icons.badge_outlined, label: 'Full name', value: _ownerName),
-                        _InfoRow(icon: Icons.mail_outline_rounded, label: 'Email address', value: _email),
-                        _InfoRow(icon: Icons.phone_outlined, label: 'Phone number', value: _phone),
+                        _InfoRow(
+                          icon: Icons.badge_outlined,
+                          label: 'Full name',
+                          value: _ownerName,
+                        ),
+                        _InfoRow(
+                          icon: Icons.mail_outline_rounded,
+                          label: 'Email address',
+                          value: _email,
+                        ),
+                        _InfoRow(
+                          icon: Icons.phone_outlined,
+                          label: 'Phone number',
+                          value: _phone,
+                        ),
                         _InfoRow(
                           icon: Icons.alternate_email_rounded,
                           label: 'Username',
@@ -331,196 +394,281 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     // ── Address ──
                     FutureBuilder<AddressPair>(
                       future: _addressFuture,
-                      builder: (BuildContext context, AsyncSnapshot<AddressPair> snapshot) {
-                        final bool isLoading = snapshot.connectionState == ConnectionState.waiting;
-                        final AddressPair? pair = snapshot.data;
-                        final String? shipping = pair?.shipping;
-                        final String? billing = pair?.billing;
+                      builder:
+                          (
+                            BuildContext context,
+                            AsyncSnapshot<AddressPair> snapshot,
+                          ) {
+                            final bool isLoading =
+                                snapshot.connectionState ==
+                                ConnectionState.waiting;
+                            final AddressPair? pair = snapshot.data;
+                            final String? shipping = pair?.shipping;
+                            final String? billing = pair?.billing;
 
-                        return _SectionCard(
-                          title: 'Address Management',
-                          icon: Icons.location_on_outlined,
-                          trailing: _CardAction(label: 'Edit', onTap: () => _navigateEdit('address')),
-                          children: <Widget>[
-                            if (isLoading)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 8),
-                                child: LinearProgressIndicator(minHeight: 3),
-                              )
-                            else ...<Widget>[
-                              if (shipping != null && shipping.isNotEmpty)
-                                _AddressTile(
-                                  title: 'Default shipping address',
-                                  address: shipping,
-                                  badge: 'Default',
-                                  onEdit: () => _navigateEdit('address'),
-                                  onDelete: () async {
-                                    await AddressRepository().deleteAddress('shipping');
-                                    _loadAddresses();
-                                  },
-                                )
-                              else
-                                _EmptyAddressRow(label: 'No shipping address set.', onAdd: () => _navigateEdit('address')),
-                              const SizedBox(height: 10),
-                              if (billing != null && billing.isNotEmpty)
-                                _AddressTile(
-                                  title: 'Billing address',
-                                  address: billing,
-                                  badge: 'Billing',
-                                  onEdit: () => _navigateEdit('address'),
-                                  onDelete: () async {
-                                    await AddressRepository().deleteAddress('billing');
-                                    _loadAddresses();
-                                  },
-                                )
-                              else
-                                _EmptyAddressRow(label: 'No billing address set.', onAdd: () => _navigateEdit('address')),
-                            ],
-                          ],
-                        );
-                      },
+                            return _SectionCard(
+                              title: 'Address Management',
+                              icon: Icons.location_on_outlined,
+                              trailing: _CardAction(
+                                label: 'Edit',
+                                onTap: () => _navigateEdit('address'),
+                              ),
+                              children: <Widget>[
+                                if (isLoading)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 8),
+                                    child: LinearProgressIndicator(
+                                      minHeight: 3,
+                                    ),
+                                  )
+                                else ...<Widget>[
+                                  if (shipping != null && shipping.isNotEmpty)
+                                    _AddressTile(
+                                      title: 'Default shipping address',
+                                      address: shipping,
+                                      badge: 'Default',
+                                      onEdit: () => _navigateEdit('address'),
+                                      onDelete: () =>
+                                          _deleteAddress('shipping', 'Shipping address'),
+                                    )
+                                  else
+                                    _EmptyAddressRow(
+                                      label: 'No shipping address set.',
+                                      onAdd: () => _navigateEdit('address'),
+                                    ),
+                                  const SizedBox(height: 10),
+                                  if (billing != null && billing.isNotEmpty)
+                                    _AddressTile(
+                                      title: 'Billing address',
+                                      address: billing,
+                                      badge: 'Billing',
+                                      onEdit: () => _navigateEdit('address'),
+                                      onDelete: () =>
+                                          _deleteAddress('billing', 'Billing address'),
+                                    )
+                                  else
+                                    _EmptyAddressRow(
+                                      label: 'No billing address set.',
+                                      onAdd: () => _navigateEdit('address'),
+                                    ),
+                                ],
+                              ],
+                            );
+                          },
                     ),
 
                     // ── Payment ──
                     FutureBuilder<PaymentMethods>(
                       future: PaymentRepository().fetchMyPaymentMethods(),
-                      builder: (BuildContext context, AsyncSnapshot<PaymentMethods> snapshot) {
-                        final bool isLoading = snapshot.connectionState == ConnectionState.waiting;
-                        final PaymentMethods? methods = snapshot.data;
+                      builder:
+                          (
+                            BuildContext context,
+                            AsyncSnapshot<PaymentMethods> snapshot,
+                          ) {
+                            final bool isLoading =
+                                snapshot.connectionState ==
+                                ConnectionState.waiting;
+                            final PaymentMethods? methods = snapshot.data;
 
-                        return _SectionCard(
-                          title: 'Payment Methods',
-                          icon: Icons.account_balance_wallet_outlined,
-                          trailing: _CardAction(label: 'Edit', onTap: () => _navigateEdit('payment')),
-                          children: <Widget>[
-                            if (isLoading)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 8),
-                                child: LinearProgressIndicator(minHeight: 3),
-                              )
-                            else ...<Widget>[
-                              if (methods?.telebirr != null)
-                                Row(
-                                  children: <Widget>[
-                                    Expanded(
-                                      child: _PaymentTile(
-                                        icon: Icons.phone_android_rounded,
-                                        title: 'Telebirr',
-                                        subtitle: methods!.telebirr!.phoneNumber,
-                                        isDefault: false,
-                                        onRemove: () async {
-                                          try {
-                                            await PaymentRepository().deletePaymentMethod('telebirr');
-                                            if (mounted) setState(() {});
-                                            _showSnack('Telebirr removed.');
-                                          } catch (e) {
-                                            _showSnack(e.toString());
-                                          }
-                                        },
-                                      ),
+                            return _SectionCard(
+                              title: 'Payment Methods',
+                              icon: Icons.account_balance_wallet_outlined,
+                              trailing: _CardAction(
+                                label: 'Edit',
+                                onTap: () => _navigateEdit('payment'),
+                              ),
+                              children: <Widget>[
+                                if (isLoading)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 8),
+                                    child: LinearProgressIndicator(
+                                      minHeight: 3,
                                     ),
-                                    _VerificationBadge(isVerified: methods.telebirr!.isVerified),
+                                  )
+                                else ...<Widget>[
+                                  if (methods?.telebirr != null)
+                                    Row(
+                                      children: <Widget>[
+                                        Expanded(
+                                          child: _PaymentTile(
+                                            icon: Icons.phone_android_rounded,
+                                            title: 'Telebirr',
+                                            subtitle:
+                                                methods!.telebirr!.phoneNumber,
+                                            isDefault: false,
+                                            onRemove: () async {
+                                              try {
+                                                await PaymentRepository()
+                                                    .deletePaymentMethod(
+                                                      'telebirr',
+                                                    );
+                                                if (mounted) setState(() {});
+                                                _showSnack('Telebirr removed.');
+                                              } catch (e) {
+                                                _showSnack(safeUserMessage(e));
+                                              }
+                                            },
+                                          ),
+                                        ),
+                                        _VerificationBadge(
+                                          isVerified:
+                                              methods.telebirr!.isVerified,
+                                        ),
+                                      ],
+                                    )
+                                  else
+                                    _EmptyAddressRow(
+                                      label: 'No mobile money set.',
+                                      onAdd: () => _navigateEdit('payment'),
+                                    ),
+                                  if (_isSeller) ...<Widget>[
+                                    const SizedBox(height: 12),
+                                    const Divider(height: 1),
+                                    const SizedBox(height: 10),
+                                    if (methods?.bank != null) ...<Widget>[
+                                      Row(
+                                        children: <Widget>[
+                                          Expanded(
+                                            child: _InfoRow(
+                                              icon: Icons.payments_outlined,
+                                              label: 'Payout account',
+                                              value:
+                                                  methods!.bank!.providerName,
+                                            ),
+                                          ),
+                                          _VerificationBadge(
+                                            isVerified:
+                                                methods.bank!.isVerified,
+                                          ),
+                                        ],
+                                      ),
+                                      _InfoRow(
+                                        icon: Icons.account_balance_outlined,
+                                        label: 'Bank account',
+                                        value: _maskAccountNumber(
+                                          methods.bank!.accountNumber,
+                                        ),
+                                      ),
+                                    ] else
+                                      _EmptyAddressRow(
+                                        label: 'No payout bank set.',
+                                        onAdd: () => _navigateEdit('payment'),
+                                      ),
                                   ],
-                                )
-                              else
-                                _EmptyAddressRow(label: 'No mobile money set.', onAdd: () => _navigateEdit('payment')),
-                              if (_isSeller) ...<Widget>[
-                                const SizedBox(height: 12),
-                                const Divider(height: 1),
-                                const SizedBox(height: 10),
-                                if (methods?.bank != null) ...<Widget>[
-                                  Row(
-                                    children: <Widget>[
-                                      Expanded(child: _InfoRow(icon: Icons.payments_outlined, label: 'Payout account', value: methods!.bank!.providerName)),
-                                      _VerificationBadge(isVerified: methods.bank!.isVerified),
-                                    ],
-                                  ),
-                                  _InfoRow(icon: Icons.account_balance_outlined, label: 'Bank account', value: methods.bank!.accountNumber),
-                                ] else
-                                  _EmptyAddressRow(label: 'No payout bank set.', onAdd: () => _navigateEdit('payment')),
+                                ],
                               ],
-                            ],
-                          ],
-                        );
-                      },
+                            );
+                          },
                     ),
 
                     // ── Delivery & Shipping (inline save) ──
                     FutureBuilder<DeliverySettings>(
                       future: _deliveryFuture,
-                      builder: (BuildContext context, AsyncSnapshot<DeliverySettings> snapshot) {
-                        final bool isLoading = snapshot.connectionState == ConnectionState.waiting;
-                        final DeliverySettings? settings = snapshot.data;
+                      builder:
+                          (
+                            BuildContext context,
+                            AsyncSnapshot<DeliverySettings> snapshot,
+                          ) {
+                            final bool isLoading =
+                                snapshot.connectionState ==
+                                ConnectionState.waiting;
+                            final DeliverySettings? settings = snapshot.data;
 
-                        return _SectionCard(
-                          title: 'Delivery & Shipping',
-                          icon: Icons.local_shipping_outlined,
-                          trailing: _CardAction(label: 'Edit', onTap: () => _navigateEdit('delivery')),
-                          children: <Widget>[
-                            if (isLoading)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 8),
-                                child: LinearProgressIndicator(minHeight: 3),
-                              )
-                            else if (settings != null) ...<Widget>[
-                              _InfoRow(
-                                icon: Icons.map_outlined,
-                                label: 'Delivery regions',
-                                value: settings.regions.isEmpty ? 'Not set' : settings.regions,
+                            return _SectionCard(
+                              title: 'Delivery & Shipping',
+                              icon: Icons.local_shipping_outlined,
+                              trailing: _CardAction(
+                                label: 'Edit',
+                                onTap: () => _navigateEdit('delivery'),
                               ),
-                              _InfoRow(
-                                icon: Icons.sell_outlined,
-                                label: 'Delivery fee',
-                                value: 'ETB ${settings.fee.toStringAsFixed(2)}',
-                              ),
-                              _InfoRow(
-                                icon: Icons.shopping_bag_outlined,
-                                label: 'Pickup availability',
-                                value: settings.pickupAvailable ? 'Enabled' : 'Disabled',
-                              ),
-                              _InfoRow(
-                                icon: Icons.timelapse_rounded,
-                                label: 'Processing time',
-                                value: settings.processingTime,
-                              ),
-                            ],
-                          ],
-                        );
-                      },
+                              children: <Widget>[
+                                if (isLoading)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 8),
+                                    child: LinearProgressIndicator(
+                                      minHeight: 3,
+                                    ),
+                                  )
+                                else if (settings != null) ...<Widget>[
+                                  _InfoRow(
+                                    icon: Icons.map_outlined,
+                                    label: 'Delivery regions',
+                                    value: settings.regions.isEmpty
+                                        ? 'Not set'
+                                        : settings.regions,
+                                  ),
+                                  _InfoRow(
+                                    icon: Icons.sell_outlined,
+                                    label: 'Delivery fee',
+                                    value:
+                                        'ETB ${settings.fee.toStringAsFixed(2)}',
+                                  ),
+                                  _InfoRow(
+                                    icon: Icons.shopping_bag_outlined,
+                                    label: 'Pickup availability',
+                                    value: settings.pickupAvailable
+                                        ? 'Enabled'
+                                        : 'Disabled',
+                                  ),
+                                  _InfoRow(
+                                    icon: Icons.timelapse_rounded,
+                                    label: 'Processing time',
+                                    value: settings.processingTime,
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
                     ),
 
                     // ── Notifications ──
                     FutureBuilder<NotificationSettings>(
                       future: _notificationFuture,
-                      builder: (BuildContext context, AsyncSnapshot<NotificationSettings> snapshot) {
-                        final bool isLoading = snapshot.connectionState == ConnectionState.waiting;
-                        final NotificationSettings? settings = snapshot.data;
+                      builder:
+                          (
+                            BuildContext context,
+                            AsyncSnapshot<NotificationSettings> snapshot,
+                          ) {
+                            final bool isLoading =
+                                snapshot.connectionState ==
+                                ConnectionState.waiting;
+                            final NotificationSettings? settings =
+                                snapshot.data;
 
-                        return _SectionCard(
-                          title: 'Notifications',
-                          icon: Icons.notifications_none_rounded,
-                          trailing: _CardAction(label: 'Edit', onTap: () => _navigateEdit('notifications')),
-                          children: <Widget>[
-                            if (isLoading)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 8),
-                                child: LinearProgressIndicator(minHeight: 3),
-                              )
-                            else if (settings != null) ...<Widget>[
-                              _InfoRow(
-                                icon: Icons.notifications_active_outlined,
-                                label: 'Push notifications',
-                                value: settings.pushEnabled ? 'Enabled' : 'Disabled',
+                            return _SectionCard(
+                              title: 'Notifications',
+                              icon: Icons.notifications_none_rounded,
+                              trailing: _CardAction(
+                                label: 'Edit',
+                                onTap: () => _navigateEdit('notifications'),
                               ),
-                              _InfoRow(
-                                icon: Icons.mark_email_unread_outlined,
-                                label: 'Email notifications',
-                                value: settings.emailEnabled ? 'Enabled' : 'Disabled',
-                              ),
-                            ],
-                          ],
-                        );
-                      },
+                              children: <Widget>[
+                                if (isLoading)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 8),
+                                    child: LinearProgressIndicator(
+                                      minHeight: 3,
+                                    ),
+                                  )
+                                else if (settings != null) ...<Widget>[
+                                  _InfoRow(
+                                    icon: Icons.notifications_active_outlined,
+                                    label: 'Push notifications',
+                                    value: settings.pushEnabled
+                                        ? 'Enabled'
+                                        : 'Disabled',
+                                  ),
+                                  _InfoRow(
+                                    icon: Icons.mark_email_unread_outlined,
+                                    label: 'Email notifications',
+                                    value: settings.emailEnabled
+                                        ? 'Enabled'
+                                        : 'Disabled',
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
                     ),
 
                     // ── Security ──
@@ -539,7 +687,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute<void>(
-                              builder: (_) => VerifyAccountPage(userEmail: _email),
+                              builder: (_) =>
+                                  VerifyAccountPage(userEmail: _email),
                             ),
                           ),
                         ),
@@ -567,13 +716,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                           isExpanded: true,
                           decoration: _inputDecoration(context, 'Language'),
                           items: _languages
-                              .map((String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(value, style: const TextStyle(fontSize: 12)),
-                                  ))
+                              .map(
+                                (String value) => DropdownMenuItem<String>(
+                                  value: value,
+                                  child: Text(
+                                    value,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              )
                               .toList(),
                           onChanged: (String? value) {
-                            if (value != null) setState(() => _language = value);
+                            if (value != null) {
+                              setState(() => _language = value);
+                            }
                           },
                         ),
                         const SizedBox(height: 10),
@@ -582,25 +738,39 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                           isExpanded: true,
                           decoration: _inputDecoration(context, 'Currency'),
                           items: _currencies
-                              .map((String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(value, style: const TextStyle(fontSize: 12)),
-                                  ))
+                              .map(
+                                (String value) => DropdownMenuItem<String>(
+                                  value: value,
+                                  child: Text(
+                                    value,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              )
                               .toList(),
                           onChanged: (String? value) {
-                            if (value != null) setState(() => _currency = value);
+                            if (value != null) {
+                              setState(() => _currency = value);
+                            }
                           },
                         ),
                         const SizedBox(height: 4),
                         _SwitchRow(
-                          icon: isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+                          icon: isDark
+                              ? Icons.dark_mode_outlined
+                              : Icons.light_mode_outlined,
                           title: 'Dark mode',
-                          subtitle: isDark ? 'Dark appearance enabled' : 'Light appearance enabled',
+                          subtitle: isDark
+                              ? 'Dark appearance enabled'
+                              : 'Light appearance enabled',
                           value: isDark,
                           onChanged: widget.onThemeChanged,
                         ),
                         const SizedBox(height: 10),
-                        _SaveButton(saving: _savingPreferences, onSave: _savePreferences),
+                        _SaveButton(
+                          saving: _savingPreferences,
+                          onSave: _savePreferences,
+                        ),
                       ],
                     ),
                   ],
@@ -631,17 +801,27 @@ class _SaveButton extends StatelessWidget {
         onPressed: saving ? null : onSave,
         style: ElevatedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
         child: saving
             ? SizedBox(
                 height: 18,
                 width: 18,
-                child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: scheme.primary,
+                ),
               )
             : Text(
                 'Save changes',
-                style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onPrimary),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onPrimary,
+                ),
               ),
       ),
     );
@@ -675,9 +855,24 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(title, style: AppThemes.poppins(context, fontSize: 22, fontWeight: FontWeight.w700)),
+              Text(
+                title,
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 4),
-              Text(subtitle, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.66))),
+              Text(
+                subtitle,
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurface.withValues(alpha: 0.66),
+                ),
+              ),
             ],
           ),
         ),
@@ -685,18 +880,32 @@ class _Header extends StatelessWidget {
           decoration: BoxDecoration(
             color: scheme.onPrimary.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: scheme.onSurface.withValues(alpha: 0.12), width: 0.6),
+            border: Border.all(
+              color: scheme.onSurface.withValues(alpha: 0.12),
+              width: 0.6,
+            ),
           ),
-          child: IconButton(tooltip: 'Open marketers', onPressed: onMarketersPressed, icon: Icon(Icons.campaign_rounded, color: scheme.primary)),
+          child: IconButton(
+            tooltip: 'Open marketers',
+            onPressed: onMarketersPressed,
+            icon: Icon(Icons.campaign_rounded, color: scheme.primary),
+          ),
         ),
         const SizedBox(width: 8),
         Container(
           decoration: BoxDecoration(
             color: scheme.onPrimary.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: scheme.onSurface.withValues(alpha: 0.12), width: 0.6),
+            border: Border.all(
+              color: scheme.onSurface.withValues(alpha: 0.12),
+              width: 0.6,
+            ),
           ),
-          child: IconButton(tooltip: 'Open menu', onPressed: onMenuPressed, icon: Icon(Icons.tune_rounded, color: scheme.primary)),
+          child: IconButton(
+            tooltip: 'Open menu',
+            onPressed: onMenuPressed,
+            icon: Icon(Icons.tune_rounded, color: scheme.primary),
+          ),
         ),
       ],
     );
@@ -734,7 +943,13 @@ class _ProfileHero extends StatelessWidget {
         color: scheme.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
-        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 16, offset: const Offset(0, 8))],
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -742,7 +957,9 @@ class _ProfileHero extends StatelessWidget {
           Container(
             width: double.infinity,
             height: 64,
-            decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.08)),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.08),
+            ),
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
@@ -757,9 +974,23 @@ class _ProfileHero extends StatelessWidget {
                   child: Align(
                     alignment: Alignment.topRight,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(color: const Color(0xFF1B8F4D).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
-                      child: Text(statusLabel, style: AppThemes.poppins(context, fontSize: 9, fontWeight: FontWeight.w700, color: const Color(0xFF1B8F4D))),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1B8F4D).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF1B8F4D),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -772,7 +1003,10 @@ class _ProfileHero extends StatelessWidget {
               children: <Widget>[
                 Container(
                   padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: scheme.surface, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    shape: BoxShape.circle,
+                  ),
                   child: CircleAvatar(
                     radius: 32,
                     backgroundColor: scheme.primary.withValues(alpha: 0.10),
@@ -785,22 +1019,55 @@ class _ProfileHero extends StatelessWidget {
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => Text(
                                 _initials(name),
-                                style: AppThemes.poppins(context, fontSize: 19, fontWeight: FontWeight.w700, color: scheme.primary),
+                                style: AppThemes.poppins(
+                                  context,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                  color: scheme.primary,
+                                ),
                               ),
                             )
                           : Text(
                               _initials(name),
-                              style: AppThemes.poppins(context, fontSize: 19, fontWeight: FontWeight.w700, color: scheme.primary),
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.primary,
+                              ),
                             ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(name, style: AppThemes.poppins(context, fontSize: 17, fontWeight: FontWeight.w700)),
+                Text(
+                  name,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(email, style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.62), fontWeight: FontWeight.w500)),
+                Text(
+                  email,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 12,
+                    color: scheme.onSurface.withValues(alpha: 0.62),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text('$phone  •  $username', style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.50), fontWeight: FontWeight.w500)),
+                Text(
+                  '$phone  •  $username',
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 11,
+                    color: scheme.onSurface.withValues(alpha: 0.50),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -809,8 +1076,18 @@ class _ProfileHero extends StatelessWidget {
                     child: ElevatedButton.icon(
                       onPressed: onEdit,
                       icon: const Icon(Icons.edit_outlined, size: 16),
-                      label: Text('Edit Shop', style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700, color: scheme.onPrimary)),
-                      style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
+                      label: Text(
+                        'Edit Shop',
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onPrimary,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
                     ),
                   ),
                 ),
@@ -830,12 +1107,18 @@ class _ProfileHero extends StatelessWidget {
       final String v = parts.first;
       return v.substring(0, v.length < 2 ? v.length : 2).toUpperCase();
     }
-    return '${parts.first.substring(0, 1)}${parts.last.substring(0, 1)}'.toUpperCase();
+    return '${parts.first.substring(0, 1)}${parts.last.substring(0, 1)}'
+        .toUpperCase();
   }
 }
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.icon, required this.children, this.trailing});
+  const _SectionCard({
+    required this.title,
+    required this.icon,
+    required this.children,
+    this.trailing,
+  });
   final String title;
   final IconData icon;
   final List<Widget> children;
@@ -852,7 +1135,13 @@ class _SectionCard extends StatelessWidget {
         color: scheme.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
-        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.045), blurRadius: 14, offset: const Offset(0, 7))],
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 7),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -860,12 +1149,25 @@ class _SectionCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Container(
-                height: 34, width: 34,
-                decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+                height: 34,
+                width: 34,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 child: Icon(icon, color: scheme.primary, size: 19),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(title, style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700))),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
               if (trailing != null) trailing!,
             ],
           ),
@@ -891,13 +1193,24 @@ class _CardAction extends StatelessWidget {
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      child: Text(label, style: AppThemes.poppins(context, fontSize: 10, fontWeight: FontWeight.w700)),
+      child: Text(
+        label,
+        style: AppThemes.poppins(
+          context,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
 
 class _InfoRow extends StatefulWidget {
-  const _InfoRow({required this.icon, required this.label, required this.value});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
   final IconData icon;
   final String label;
   final String value;
@@ -912,19 +1225,35 @@ class _InfoRowState extends State<_InfoRow> {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextStyle valueStyle = AppThemes.poppins(context, fontSize: 10, fontWeight: FontWeight.w600);
+    final TextStyle valueStyle = AppThemes.poppins(
+      context,
+      fontSize: 10,
+      fontWeight: FontWeight.w600,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(widget.icon, size: 18, color: scheme.onSurface.withValues(alpha: 0.58)),
+          Icon(
+            widget.icon,
+            size: 18,
+            color: scheme.onSurface.withValues(alpha: 0.58),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(widget.label, style: AppThemes.poppins(context, fontSize: 10, fontWeight: FontWeight.normal, color: scheme.onSurface.withValues(alpha: 0.58))),
+                Text(
+                  widget.label,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 10,
+                    fontWeight: FontWeight.normal,
+                    color: scheme.onSurface.withValues(alpha: 0.58),
+                  ),
+                ),
                 const SizedBox(height: 2),
                 LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints constraints) {
@@ -937,11 +1266,26 @@ class _InfoRowState extends State<_InfoRow> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(widget.value, maxLines: _expanded ? null : 1, overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis, style: valueStyle),
+                        Text(
+                          widget.value,
+                          maxLines: _expanded ? null : 1,
+                          overflow: _expanded
+                              ? TextOverflow.visible
+                              : TextOverflow.ellipsis,
+                          style: valueStyle,
+                        ),
                         if (isOverflowing)
                           GestureDetector(
                             onTap: () => setState(() => _expanded = !_expanded),
-                            child: Text(_expanded ? 'Show less' : 'More', style: AppThemes.poppins(context, fontSize: 9, fontWeight: FontWeight.w700, color: scheme.primary)),
+                            child: Text(
+                              _expanded ? 'Show less' : 'More',
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.primary,
+                              ),
+                            ),
                           ),
                       ],
                     );
@@ -957,7 +1301,13 @@ class _InfoRowState extends State<_InfoRow> {
 }
 
 class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({required this.icon, required this.title, required this.subtitle, required this.value, required this.onChanged});
+  const _SwitchRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
   final IconData icon;
   final String title;
   final String subtitle;
@@ -977,12 +1327,34 @@ class _SwitchRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(title, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600)),
-                Text(subtitle, style: AppThemes.poppins(context, fontSize: 9, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.56))),
+                Text(
+                  title,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurface.withValues(alpha: 0.56),
+                  ),
+                ),
               ],
             ),
           ),
-          Transform.scale(scale: 0.82, child: Switch(materialTapTargetSize: MaterialTapTargetSize.shrinkWrap, value: value, onChanged: onChanged)),
+          Transform.scale(
+            scale: 0.82,
+            child: Switch(
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              value: value,
+              onChanged: onChanged,
+            ),
+          ),
         ],
       ),
     );
@@ -990,7 +1362,13 @@ class _SwitchRow extends StatelessWidget {
 }
 
 class _AddressTile extends StatelessWidget {
-  const _AddressTile({required this.title, required this.address, required this.badge, required this.onEdit, required this.onDelete});
+  const _AddressTile({
+    required this.title,
+    required this.address,
+    required this.badge,
+    required this.onEdit,
+    required this.onDelete,
+  });
   final String title;
   final String address;
   final String badge;
@@ -1016,18 +1394,43 @@ class _AddressTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Row(children: <Widget>[
-                  Expanded(child: Text(title, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700))),
-                  _StatusBadge(label: badge),
-                ]),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    _StatusBadge(label: badge),
+                  ],
+                ),
                 const SizedBox(height: 4),
-                Text(address, style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.64))),
+                Text(
+                  address,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurface.withValues(alpha: 0.64),
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Row(children: <Widget>[
-                  _InlineAction(label: 'Edit', onTap: onEdit),
-                  const SizedBox(width: 8),
-                  _InlineAction(label: 'Delete', onTap: onDelete, isDestructive: true),
-                ]),
+                Row(
+                  children: <Widget>[
+                    _InlineAction(label: 'Edit', onTap: onEdit),
+                    const SizedBox(width: 8),
+                    _InlineAction(
+                      label: 'Delete',
+                      onTap: onDelete,
+                      isDestructive: true,
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -1054,10 +1457,22 @@ class _EmptyAddressRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(Icons.add_location_alt_outlined, color: scheme.onSurface.withValues(alpha: 0.45), size: 20),
+          Icon(
+            Icons.add_location_alt_outlined,
+            color: scheme.onSurface.withValues(alpha: 0.45),
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(label, style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.55))),
+            child: Text(
+              label,
+              style: AppThemes.poppins(
+                context,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: scheme.onSurface.withValues(alpha: 0.55),
+              ),
+            ),
           ),
           _InlineAction(label: 'Add', onTap: onAdd),
         ],
@@ -1067,7 +1482,13 @@ class _EmptyAddressRow extends StatelessWidget {
 }
 
 class _PaymentTile extends StatelessWidget {
-  const _PaymentTile({required this.icon, required this.title, required this.subtitle, required this.isDefault, required this.onRemove});
+  const _PaymentTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.isDefault,
+    required this.onRemove,
+  });
   final IconData icon;
   final String title;
   final String subtitle;
@@ -1079,28 +1500,66 @@ class _PaymentTile extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Row(
       children: <Widget>[
-        Container(height: 42, width: 42, decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: scheme.primary, size: 21)),
+        Container(
+          height: 42,
+          width: 42,
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: scheme.primary, size: 21),
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Row(children: <Widget>[
-                Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700))),
-                if (isDefault) const _StatusBadge(label: 'Default'),
-              ]),
-              Text(subtitle, style: AppThemes.poppins(context, fontSize: 10, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.58))),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (isDefault) const _StatusBadge(label: 'Default'),
+                ],
+              ),
+              Text(
+                subtitle,
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurface.withValues(alpha: 0.58),
+                ),
+              ),
             ],
           ),
         ),
-        IconButton(tooltip: 'Remove payment method', onPressed: onRemove, icon: const Icon(Icons.close_rounded, size: 19)),
+        IconButton(
+          tooltip: 'Remove payment method',
+          onPressed: onRemove,
+          icon: const Icon(Icons.close_rounded, size: 19),
+        ),
       ],
     );
   }
 }
 
 class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.icon, required this.title, required this.onTap, this.isDestructive = false});
+  const _ActionRow({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.isDestructive = false,
+  });
   final IconData icon;
   final String title;
   final VoidCallback onTap;
@@ -1109,7 +1568,9 @@ class _ActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color color = isDestructive ? const Color(0xFFC62828) : scheme.onSurface;
+    final Color color = isDestructive
+        ? const Color(0xFFC62828)
+        : scheme.onSurface;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1119,10 +1580,27 @@ class _ActionRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(
             children: <Widget>[
-              Icon(icon, size: 19, color: color.withValues(alpha: isDestructive ? 1 : 0.62)),
+              Icon(
+                icon,
+                size: 19,
+                color: color.withValues(alpha: isDestructive ? 1 : 0.62),
+              ),
               const SizedBox(width: 10),
-              Expanded(child: Text(title, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: color))),
-              Icon(Icons.chevron_right_rounded, color: scheme.onSurface.withValues(alpha: 0.42)),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: scheme.onSurface.withValues(alpha: 0.42),
+              ),
             ],
           ),
         ),
@@ -1132,20 +1610,34 @@ class _ActionRow extends StatelessWidget {
 }
 
 class _InlineAction extends StatelessWidget {
-  const _InlineAction({required this.label, required this.onTap, this.isDestructive = false});
+  const _InlineAction({
+    required this.label,
+    required this.onTap,
+    this.isDestructive = false,
+  });
   final String label;
   final VoidCallback onTap;
   final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
-    final Color color = isDestructive ? const Color(0xFFC62828) : Theme.of(context).colorScheme.primary;
+    final Color color = isDestructive
+        ? const Color(0xFFC62828)
+        : Theme.of(context).colorScheme.primary;
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-        child: Text(label, style: AppThemes.poppins(context, fontSize: 10, fontWeight: FontWeight.w700, color: color)),
+        child: Text(
+          label,
+          style: AppThemes.poppins(
+            context,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
       ),
     );
   }
@@ -1157,18 +1649,32 @@ class _VerificationBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color = isVerified ? const Color(0xFF1B8F4D) : const Color(0xFFB8860B);
+    final Color color = isVerified
+        ? const Color(0xFF1B8F4D)
+        : const Color(0xFFB8860B);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(isVerified ? Icons.verified_rounded : Icons.hourglass_top_rounded, size: 11, color: color),
+          Icon(
+            isVerified ? Icons.verified_rounded : Icons.hourglass_top_rounded,
+            size: 11,
+            color: color,
+          ),
           const SizedBox(width: 3),
           Text(
             isVerified ? 'Verified' : 'Pending',
-            style: AppThemes.poppins(context, fontSize: 9, fontWeight: FontWeight.w700, color: color),
+            style: AppThemes.poppins(
+              context,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -1184,8 +1690,19 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(color: const Color(0xFF1B8F4D).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
-      child: Text(label, style: AppThemes.poppins(context, fontSize: 9, fontWeight: FontWeight.w700, color: const Color(0xFF1B8F4D))),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B8F4D).withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: AppThemes.poppins(
+          context,
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+          color: const Color(0xFF1B8F4D),
+        ),
+      ),
     );
   }
 }

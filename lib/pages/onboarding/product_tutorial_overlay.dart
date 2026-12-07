@@ -8,6 +8,7 @@ class ImportTutorialOverlay {
   /// Checks shared preferences and shows the import tutorial once if needed.
   static Future<void> showIfNeeded(BuildContext context) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!context.mounted) return;
     final bool seen = prefs.getBool(_key) ?? false;
     if (seen) return;
 
@@ -15,10 +16,13 @@ class ImportTutorialOverlay {
       context: context,
       barrierDismissible: false,
       builder: (BuildContext ctx) {
-        return _ImportTutorialDialog(onFinish: () async {
-          await prefs.setBool(_key, true);
-          Navigator.of(ctx).pop();
-        });
+        return _ImportTutorialDialog(
+          onFinish: () async {
+            await prefs.setBool(_key, true);
+            if (!ctx.mounted) return;
+            Navigator.of(ctx).pop();
+          },
+        );
       },
     );
   }
@@ -41,7 +45,8 @@ const List<TutorialSlideData> _importSlides = <TutorialSlideData>[
     icon: Icons.download_rounded,
     eyebrow: 'Import',
     title: 'Import & price',
-    body: 'Import a product and set your selling price — it must be higher than the supplier price.',
+    body:
+        'Import a product and set your selling price — it must be higher than the supplier price.',
   ),
   TutorialSlideData(
     icon: Icons.sync_rounded,
@@ -68,7 +73,11 @@ class _ImportTutorialDialog extends StatelessWidget {
           color: scheme.surface,
           borderRadius: BorderRadius.circular(28),
           boxShadow: <BoxShadow>[
-            BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 34, offset: const Offset(0, 14)),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 34,
+              offset: const Offset(0, 14),
+            ),
           ],
         ),
         child: TutorialCarousel(

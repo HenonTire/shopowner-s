@@ -39,6 +39,8 @@ class ShopOwnerDashboardDrawer extends ConsumerWidget {
         DashboardDrawerItemData(id: DashboardDrawerItemId.products, label: 'Products', icon: Icons.inventory_2_rounded),
         DashboardDrawerItemData(id: DashboardDrawerItemId.shop, label: 'Shop', icon: Icons.storefront_rounded),
         DashboardDrawerItemData(id: DashboardDrawerItemId.profileSettings, label: 'Profile', icon: Icons.manage_accounts_rounded),
+        DashboardDrawerItemData(id: DashboardDrawerItemId.suppliers, label: 'Suppliers', icon: Icons.inventory_2_rounded),
+        DashboardDrawerItemData(id: DashboardDrawerItemId.hireMarketers, label: 'Marketers', icon: Icons.campaign_rounded),
       ],
     ),
     DashboardDrawerSectionData(

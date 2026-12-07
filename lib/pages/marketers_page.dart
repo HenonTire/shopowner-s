@@ -7,6 +7,7 @@ import 'package:shop_manager/pages/marketer_chats_page.dart';
 import 'package:shop_manager/pages/marketer_contracts_page.dart';
 import 'package:shop_manager/pages/marketer_detail_page.dart';
 import 'package:shop_manager/providers/marketer_providers.dart';
+import 'package:shop_manager/widgets/refresh_error_listener.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/widgets/shop_owner_dashboard_drawer.dart';
 
@@ -61,16 +62,25 @@ class MarketersPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<MarketerOverviewData> overviewAsync =
-        ref.watch(marketerOverviewProvider);
+    final AsyncValue<MarketerOverviewData> overviewAsync = ref.watch(
+      marketerOverviewProvider,
+    );
+    listenForRefreshFailure(
+      ref,
+      context,
+      marketerOverviewProvider,
+      () => ref.invalidate(marketerOverviewProvider),
+    );
     final List<MarketerSummary> topPerformers =
-        overviewAsync.asData?.value.topPerformers ?? const <MarketerSummary>[];
+        overviewAsync.value?.topPerformers ?? const <MarketerSummary>[];
     final List<MarketerSummary> allMarketers =
-        overviewAsync.asData?.value.allMarketers ?? const <MarketerSummary>[];
-    final int unreadChats = overviewAsync.asData?.value.unreadChats ?? 0;
+        overviewAsync.value?.allMarketers ?? const <MarketerSummary>[];
+    final int unreadChats = overviewAsync.value?.unreadChats ?? 0;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
 
     return Scaffold(
@@ -116,8 +126,14 @@ class MarketersPage extends ConsumerWidget {
                               );
                             },
                             style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              side: BorderSide(color: scheme.onSurface.withValues(alpha: 0.18), width: 0.8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              side: BorderSide(
+                                color: scheme.onSurface.withValues(alpha: 0.18),
+                                width: 0.8,
+                              ),
                             ),
                             child: Text(
                               'Your Contracts',
@@ -134,10 +150,14 @@ class MarketersPage extends ConsumerWidget {
                             children: <Widget>[
                               Container(
                                 decoration: BoxDecoration(
-                                  color: scheme.onPrimary.withValues(alpha: 0.03),
+                                  color: scheme.onPrimary.withValues(
+                                    alpha: 0.03,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: scheme.onSurface.withValues(alpha: 0.12),
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.12,
+                                    ),
                                     width: 0.6,
                                   ),
                                 ),
@@ -146,11 +166,15 @@ class MarketersPage extends ConsumerWidget {
                                   onPressed: () {
                                     Navigator.of(context).push(
                                       MaterialPageRoute<void>(
-                                        builder: (_) => const MarketerChatsPage(),
+                                        builder: (_) =>
+                                            const MarketerChatsPage(),
                                       ),
                                     );
                                   },
-                                  icon: Icon(Icons.chat_bubble_rounded, color: scheme.primary),
+                                  icon: Icon(
+                                    Icons.chat_bubble_rounded,
+                                    color: scheme.primary,
+                                  ),
                                 ),
                               ),
                               if (unreadChats > 0)
@@ -158,11 +182,17 @@ class MarketersPage extends ConsumerWidget {
                                   top: -4,
                                   right: -4,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFC62828),
                                       borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: scheme.surface, width: 1.5),
+                                      border: Border.all(
+                                        color: scheme.surface,
+                                        width: 1.5,
+                                      ),
                                     ),
                                     child: Text(
                                       unreadChats > 99 ? '99+' : '$unreadChats',
@@ -186,7 +216,9 @@ class MarketersPage extends ConsumerWidget {
                             child: TextField(
                               readOnly: true,
                               decoration: InputDecoration(
-                                fillColor: scheme.onPrimary.withValues(alpha: 0.03),
+                                fillColor: scheme.onPrimary.withValues(
+                                  alpha: 0.03,
+                                ),
                                 hintText: 'Search marketers',
                                 hintStyle: AppThemes.poppins(
                                   context,
@@ -198,21 +230,27 @@ class MarketersPage extends ConsumerWidget {
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide(
-                                    color: scheme.onSurface.withValues(alpha: 0.12),
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.12,
+                                    ),
                                     width: 0.6,
                                   ),
                                 ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide(
-                                    color: scheme.onSurface.withValues(alpha: 0.12),
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.12,
+                                    ),
                                     width: 0.6,
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide(
-                                    color: scheme.onSurface.withValues(alpha: 0.2),
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.2,
+                                    ),
                                     width: 0.8,
                                   ),
                                 ),
@@ -227,13 +265,22 @@ class MarketersPage extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(12),
                               onTap: () {},
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 12,
+                                ),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: scheme.onSurface.withValues(alpha: 0.12)),
+                                  border: Border.all(
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.12,
+                                    ),
+                                  ),
                                   boxShadow: <BoxShadow>[
                                     BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.05),
+                                      color: Colors.black.withValues(
+                                        alpha: 0.05,
+                                      ),
                                       blurRadius: 10,
                                       offset: const Offset(0, 4),
                                     ),
@@ -271,6 +318,25 @@ class MarketersPage extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (topPerformers.isEmpty && allMarketers.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  sliver: SliverToBoxAdapter(
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: scheme.outlineVariant.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: const Text(
+                        'No marketers yet. Marketers promote your shop and earn commission when their links generate sales.',
+                      ),
+                    ),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: SizedBox(
                   height: 220,
@@ -295,7 +361,8 @@ class MarketersPage extends ConsumerWidget {
                 sliver: SliverToBoxAdapter(
                   child: _SectionTitle(
                     title: 'All Marketers',
-                    subtitle: 'Compare by orders, conversion, and generated revenue',
+                    subtitle:
+                        'Compare by orders, conversion, and generated revenue',
                   ),
                 ),
               ),
@@ -308,14 +375,18 @@ class MarketersPage extends ConsumerWidget {
                         return const SizedBox(height: 12);
                       }
                       final int marketerIndex = index ~/ 2;
-                      final MarketerSummary marketer = allMarketers[marketerIndex];
+                      final MarketerSummary marketer =
+                          allMarketers[marketerIndex];
                       return _AllMarketerCard(
                         marketer: marketer,
-                        onViewProfile: () => _openMarketerDetail(context, marketer),
+                        onViewProfile: () =>
+                            _openMarketerDetail(context, marketer),
                         onHire: () => _openMarketerDetail(context, marketer),
                       );
                     },
-                    childCount: allMarketers.isEmpty ? 0 : (allMarketers.length * 2) - 1,
+                    childCount: allMarketers.isEmpty
+                        ? 0
+                        : (allMarketers.length * 2) - 1,
                   ),
                 ),
               ),
@@ -328,10 +399,7 @@ class MarketersPage extends ConsumerWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({
-    required this.title,
-    required this.subtitle,
-  });
+  const _SectionTitle({required this.title, required this.subtitle});
 
   final String title;
   final String subtitle;
@@ -365,10 +433,7 @@ class _SectionTitle extends StatelessWidget {
 }
 
 class _TopPerformerCard extends StatelessWidget {
-  const _TopPerformerCard({
-    required this.marketer,
-    required this.onTap,
-  });
+  const _TopPerformerCard({required this.marketer, required this.onTap});
 
   final MarketerSummary marketer;
   final VoidCallback onTap;
@@ -430,7 +495,11 @@ class _TopPerformerCard extends StatelessWidget {
             const SizedBox(height: 10),
             Row(
               children: <Widget>[
-                const Icon(Icons.star_rounded, color: Color(0xFFFBC02D), size: 18),
+                const Icon(
+                  Icons.star_rounded,
+                  color: Color(0xFFFBC02D),
+                  size: 18,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   marketer.rating.toStringAsFixed(1),
@@ -484,8 +553,9 @@ class _AllMarketerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool strongPerformance = marketer.conversionRate >= 4.0;
-    final Color conversionColor =
-        strongPerformance ? const Color(0xFF1B8F4D) : const Color(0xFFC62828);
+    final Color conversionColor = strongPerformance
+        ? const Color(0xFF1B8F4D)
+        : const Color(0xFFC62828);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -720,10 +790,7 @@ class _PerformanceBadge extends StatelessWidget {
 }
 
 class _AvatarChip extends StatelessWidget {
-  const _AvatarChip({
-    required this.marketer,
-    this.radius = 20,
-  });
+  const _AvatarChip({required this.marketer, this.radius = 20});
 
   final MarketerSummary marketer;
   final double radius;

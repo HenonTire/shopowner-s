@@ -1,18 +1,22 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shop_manager/models/dashboard_drawer_models.dart';
 import 'package:shop_manager/models/product.dart';
 import 'package:shop_manager/models/weekly_report.dart';
 import 'package:shop_manager/pages/dashboard_drawer_navigation.dart';
 import 'package:shop_manager/pages/earnings_payouts_page.dart';
 import 'package:shop_manager/pages/profile/product_detail_page.dart';
+import 'package:shop_manager/pages/profile/profile_edit.dart';
 import 'package:shop_manager/providers/product_providers.dart';
 import 'package:shop_manager/services/auth_service.dart';
 import 'package:shop_manager/services/weekly_report_repository.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/widgets/shop_owner_dashboard_drawer.dart';
+import 'package:shop_manager/widgets/shop_setup_checklist.dart';
+import 'package:shop_manager/widgets/refresh_error_listener.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   HomePage({
@@ -37,11 +41,51 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   int _selectedPointIndex = 0;
   late Future<WeeklyReport> _weeklyReportFuture;
+  bool _showSetupChecklist = false;
+  bool _checklistPayment = false;
+  bool _checklistDelivery = false;
 
   @override
   void initState() {
     super.initState();
     _weeklyReportFuture = widget.reportRepository.fetchWeeklyReport();
+    _loadSetupChecklist();
+  }
+
+  Future<void> _loadSetupChecklist() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _checklistPayment =
+          prefs.getBool('shop_setup_checklist_payment') == true;
+      _checklistDelivery =
+          prefs.getBool('shop_setup_checklist_delivery') == true;
+      _showSetupChecklist =
+          !_checklistDismissed(prefs) &&
+          (_checklistPayment || _checklistDelivery);
+    });
+  }
+
+  bool _checklistDismissed(SharedPreferences prefs) =>
+      prefs.getBool('shop_setup_checklist_dismissed') == true;
+
+  Future<void> _dismissSetupChecklist() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('shop_setup_checklist_dismissed', true);
+    if (mounted) setState(() => _showSetupChecklist = false);
+  }
+
+  Future<void> _openSetupSection(String section) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProfileEditPage(
+          section: section,
+          isDarkMode: widget.isDarkMode,
+          onThemeChanged: widget.onThemeChanged,
+        ),
+      ),
+    );
+    await _loadSetupChecklist();
   }
 
   @override
@@ -467,6 +511,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               .toList(growable: false),
         );
       },
+      skipError: true,
     );
   }
 
@@ -770,6 +815,12 @@ class _HomePageState extends ConsumerState<HomePage> {
       alpha: isDark ? 0.10 : 0.06,
     );
     final AsyncValue<List<Product>> productsAsync = ref.watch(productsProvider);
+    listenForRefreshFailure(
+      ref,
+      context,
+      productsProvider,
+      () => ref.invalidate(productsProvider),
+    );
     final List<Product> availableProducts = productsAsync.maybeWhen(
       data: (List<Product> products) => products,
       orElse: () => const <Product>[],
@@ -779,7 +830,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       (int sum, Product product) => sum + product.availableStock,
     );
     final int lowStockCount = availableProducts
-        .where((Product product) => product.availableStock > 0 && product.availableStock <= 5)
+        .where(
+          (Product product) =>
+              product.availableStock > 0 && product.availableStock <= 5,
+        )
         .length;
     final int outOfStockCount = availableProducts
         .where((Product product) => product.availableStock <= 0)
@@ -855,192 +909,225 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                   ],
                 ),
+                if (_showSetupChecklist) ...[
+                  ShopSetupChecklist(
+                    payment: _checklistPayment,
+                    delivery: _checklistDelivery,
+                    onPayment: () => _openSetupSection('payment'),
+                    onDelivery: () => _openSetupSection('delivery'),
+                    onDismiss: _dismissSetupChecklist,
+                  ),
+                ],
                 const SizedBox(height: 24),
 
                 // ── Total Sales card (backend-integrated) ────────────────────
                 FutureBuilder<WeeklyReport>(
                   future: _weeklyReportFuture,
-                  builder: (BuildContext context, AsyncSnapshot<WeeklyReport> snapshot) {
-                    final AuthUser? user = AuthSessionStore.user;
-                    final String shopNameRaw = user?.shopName.trim() ?? '';
-                    final String shopName = shopNameRaw.isEmpty ? 'Your Shop' : shopNameRaw;
+                  builder:
+                      (
+                        BuildContext context,
+                        AsyncSnapshot<WeeklyReport> snapshot,
+                      ) {
+                        final AuthUser? user = AuthSessionStore.user;
+                        final String shopNameRaw = user?.shopName.trim() ?? '';
+                        final String shopName = shopNameRaw.isEmpty
+                            ? 'Your Shop'
+                            : shopNameRaw;
 
-                    final bool isLoading = snapshot.connectionState == ConnectionState.waiting;
-                    final bool hasError = snapshot.hasError;
-                    final WeeklyReport? report = snapshot.data;
+                        final bool isLoading =
+                            snapshot.connectionState == ConnectionState.waiting;
+                        final bool hasError = snapshot.hasError;
+                        final WeeklyReport? report = snapshot.data;
 
-                    final double totalSales = report?.totalSales ?? 0;
-                    final int totalOrders = report?.totalOrders ?? 0;
-                    final double averageBasket = report?.averageBasket ?? 0;
-                    final double growthRate = report?.growthRate ?? 0;
-                    final bool isPositiveTrend = growthRate >= 0;
+                        final double totalSales = report?.totalSales ?? 0;
+                        final int totalOrders = report?.totalOrders ?? 0;
+                        final double averageBasket = report?.averageBasket ?? 0;
+                        final double growthRate = report?.growthRate ?? 0;
+                        final bool isPositiveTrend = growthRate >= 0;
 
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [topCardStart, topCardEnd],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: topCardBorder),
-                        boxShadow: [
-                          BoxShadow(
-                            color: topCardShadow,
-                            blurRadius: 18,
-                            spreadRadius: 0.2,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                height: 36,
-                                width: 36,
-                                decoration: BoxDecoration(
-                                  color: scheme.primary,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  Icons.insights_rounded,
-                                  size: 20,
-                                  color: scheme.onPrimary,
-                                ),
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [topCardStart, topCardEnd],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: topCardBorder),
+                            boxShadow: [
+                              BoxShadow(
+                                color: topCardShadow,
+                                blurRadius: 18,
+                                spreadRadius: 0.2,
+                                offset: const Offset(0, 10),
                               ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'Total Sales',
-                                style: AppThemes.poppins(
-                                  context,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const Spacer(),
-                              if (hasError)
-                                IconButton(
-                                  tooltip: 'Retry',
-                                  onPressed: _loadWeeklyReport,
-                                  icon: Icon(Icons.refresh_rounded, color: scheme.primary),
-                                ),
                             ],
                           ),
-                          const SizedBox(height: 18),
-                          if (isLoading)
-                            const LinearProgressIndicator(minHeight: 5)
-                          else if (hasError)
-                            Text(
-                              'Could not load sales data.',
-                              style: AppThemes.poppins(
-                                context,
-                                fontSize: 13,
-                                color: mutedTextColor,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            )
-                          else ...[
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _formatCurrency(totalSales),
-                                        style: AppThemes.poppins(
-                                          context,
-                                          fontSize: 26,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        shopName,
-                                        style: AppThemes.poppins(
-                                          context,
-                                          fontSize: 13,
-                                          color: mutedTextColor,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(10, 4, 0, 0),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    height: 36,
+                                    width: 36,
                                     decoration: BoxDecoration(
-                                      color: (isPositiveTrend ? Colors.green : Colors.red)
-                                          .withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: (isPositiveTrend ? Colors.green : Colors.red)
-                                            .withValues(alpha: 0.35),
-                                      ),
+                                      color: scheme.primary,
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
-                                    child: Text(
-                                      _formatPercent(growthRate),
-                                      style: AppThemes.poppins(
-                                        context,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: isPositiveTrend
-                                            ? Colors.green.shade700
-                                            : Colors.red.shade700,
-                                      ),
+                                    child: Icon(
+                                      Icons.insights_rounded,
+                                      size: 20,
+                                      color: scheme.onPrimary,
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 18),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _metricChip(
-                                    context,
-                                    label: 'Orders',
-                                    value: '$totalOrders',
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Total Sales',
+                                    style: AppThemes.poppins(
+                                      context,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _metricChip(
-                                    context,
-                                    label: 'Avg. Basket',
-                                    value: _formatCurrency(averageBasket),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: FilledButton.icon(
-                                onPressed: _openEarningsPage,
-                                icon: const Icon(
-                                  Icons.account_balance_wallet_rounded,
-                                  size: 18,
-                                ),
-                                label: const Text('Earnings'),
+                                  const Spacer(),
+                                  if (hasError)
+                                    IconButton(
+                                      tooltip: 'Retry',
+                                      onPressed: _loadWeeklyReport,
+                                      icon: Icon(
+                                        Icons.refresh_rounded,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
+                              const SizedBox(height: 18),
+                              if (isLoading)
+                                const LinearProgressIndicator(minHeight: 5)
+                              else if (hasError)
+                                Text(
+                                  'Could not load sales data.',
+                                  style: AppThemes.poppins(
+                                    context,
+                                    fontSize: 13,
+                                    color: mutedTextColor,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                )
+                              else ...[
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _formatCurrency(totalSales),
+                                            style: AppThemes.poppins(
+                                              context,
+                                              fontSize: 26,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            shopName,
+                                            style: AppThemes.poppins(
+                                              context,
+                                              fontSize: 13,
+                                              color: mutedTextColor,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        10,
+                                        4,
+                                        0,
+                                        0,
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color:
+                                              (isPositiveTrend
+                                                      ? Colors.green
+                                                      : Colors.red)
+                                                  .withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          border: Border.all(
+                                            color:
+                                                (isPositiveTrend
+                                                        ? Colors.green
+                                                        : Colors.red)
+                                                    .withValues(alpha: 0.35),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          _formatPercent(growthRate),
+                                          style: AppThemes.poppins(
+                                            context,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: isPositiveTrend
+                                                ? Colors.green.shade700
+                                                : Colors.red.shade700,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 18),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _metricChip(
+                                        context,
+                                        label: 'Orders',
+                                        value: '$totalOrders',
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: _metricChip(
+                                        context,
+                                        label: 'Avg. Basket',
+                                        value: _formatCurrency(averageBasket),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FilledButton.icon(
+                                    onPressed: _openEarningsPage,
+                                    icon: const Icon(
+                                      Icons.account_balance_wallet_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Earnings'),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
                 ),
 
                 const SizedBox(height: 20),
@@ -1331,7 +1418,10 @@ class _WeeklyChartPainter extends CustomPainter {
 
     final Paint linePaint = Paint()
       ..shader = LinearGradient(
-        colors: [colorScheme.primary, colorScheme.primary.withValues(alpha: 0.7)],
+        colors: [
+          colorScheme.primary,
+          colorScheme.primary.withValues(alpha: 0.7),
+        ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3

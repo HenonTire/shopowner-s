@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:shop_manager/pages/main_navigation_page.dart';
+
+import 'package:shop_manager/pages/onboarding/shop_access_gate.dart';
+import 'package:shop_manager/pages/onboarding/signup_flow_page.dart';
 import 'package:shop_manager/services/auth_service.dart';
 import 'package:shop_manager/theme/app_themes.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:shop_manager/pages/onboarding/signup_flow_page.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
+
 class LoginPage extends StatefulWidget {
   LoginPage({
     super.key,
     AuthService? authService,
+    this.initialIdentifier = '',
     this.isDarkMode = false,
     this.onThemeChanged,
   }) : authService = authService ?? BackendAuthService();
 
   final AuthService authService;
+  final String initialIdentifier;
   final bool isDarkMode;
   final ValueChanged<bool>? onThemeChanged;
 
@@ -21,13 +25,41 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  static const Color _errorColor = Color(0xFFC62828);
+
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
   final TextEditingController _identifierController = TextEditingController();
+
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isSubmitting = false;
   bool _obscurePassword = true;
   String? _errorMessage;
+  String? _identifierError;
+  String? _passwordError;
+
+  @override
+  void initState() {
+    super.initState();
+    _identifierController.text = widget.initialIdentifier;
+    _identifierController.addListener(() {
+      if (_identifierError != null || _errorMessage != null) {
+        setState(() {
+          _identifierError = null;
+          _errorMessage = null;
+        });
+      }
+    });
+    _passwordController.addListener(() {
+      if (_passwordError != null || _errorMessage != null) {
+        setState(() {
+          _passwordError = null;
+          _errorMessage = null;
+        });
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -35,49 +67,19 @@ class _LoginPageState extends State<LoginPage> {
     _passwordController.dispose();
     super.dispose();
   }
-InputDecoration _inputDecoration(
-  BuildContext context, {
-  required String hintText,
-  Widget? suffixIcon,
-}) {
-  final ColorScheme scheme = Theme.of(context).colorScheme;
 
-  return InputDecoration(
-    filled: false,
-    hintText: hintText,
-    hintStyle: TextStyle(color: scheme.onSurface.withValues(alpha: 0.8), fontSize: 14),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5), width: 0.8),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: scheme.primary, width: 1),
-    ),
-    errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Colors.red),
-    ),
-    focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Colors.red, width: 1.8),
-    ),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-    suffixIcon: suffixIcon,
-  );
+  // ---------------------------------------------------------
+  // AUTHENTICATION
+  // ---------------------------------------------------------
 
-  }
-    Future<void> openLink() async {
-      final Uri url = Uri.parse("https://google.com");
-
-      if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-        throw "Could not launch $url";
-      }
-    }
   Future<void> _submit() async {
+    if (_isSubmitting) return;
+
     final FormState? form = _formKey.currentState;
 
-    if (form == null || !form.validate() || _isSubmitting) return;
+    if (form == null || !form.validate()) return;
+
+    FocusScope.of(context).unfocus();
 
     setState(() {
       _isSubmitting = true;
@@ -97,7 +99,7 @@ InputDecoration _inputDecoration(
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => MainNavigationPage(
+          builder: (context) => ShopAccessGate(
             isDarkMode: widget.isDarkMode,
             onThemeChanged: widget.onThemeChanged,
           ),
@@ -105,202 +107,544 @@ InputDecoration _inputDecoration(
       );
     } on AuthFailure catch (error) {
       if (!mounted) return;
-      setState(() => _errorMessage = error.message);
+
+      setState(() {
+        _errorMessage = error.message;
+        if (error.message.toLowerCase().contains('credential') ||
+            error.message.toLowerCase().contains('password')) {
+          _passwordError = 'Check your password and try again.';
+        }
+      });
+    } on AppException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        final Duration? wait = error.retryAfter;
+        _errorMessage = wait == null || wait.inSeconds <= 0
+            ? error.userMessage
+            : '${error.userMessage} Try again in ${wait.inSeconds} seconds.';
+        _identifierError = error.fieldErrors['identifier'] ??
+            error.fieldErrors['email'] ??
+            error.fieldErrors['phone'];
+        _passwordError =
+            error.fieldErrors['password'] ?? error.fieldErrors['new_password'];
+      });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _errorMessage = 'Login failed. Please try again.');
+
+      setState(() {
+        _errorMessage = 'Unable to log in. Please try again.';
+      });
     } finally {
-      if (!mounted) return;
-      setState(() => _isSubmitting = false);
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
   }
+
+  // ---------------------------------------------------------
+  // MAIN PAGE
+  // ---------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final Color bgTop =
-        isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
-    final Color bgBottom = scheme.surface;
-    final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      backgroundColor: bgBottom,
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [bgTop, bgBottom, bgBottom],
-            stops: const [0.0, 0.22, 1.0],
-          ),
-        ),
-
-        child: SafeArea(
-          child: Center(
+      backgroundColor: scheme.surface,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _buildBrandHeader(context),
 
-                  // 🔼 TOP (SCROLLABLE FORM)
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
+                  const SizedBox(height: 32),
 
-                              const SizedBox(height: 40),
+                  _buildWelcomeSection(context),
 
-                             
-                             
+                  const SizedBox(height: 28),
 
-                              Text(
-                                'Login',
-                                style: AppThemes.poppins(
-                                  context,
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
+                  _buildLoginForm(context),
 
-                              const SizedBox(height: 8),
+                  const SizedBox(height: 28),
 
-                              Text(
-                                'Log in to your existing account',
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: scheme.onSurface,
-                                ),
-                              ),
+                  _buildSignupFooter(context),
 
-                              const SizedBox(height: 50),
+                  const SizedBox(height: 24),
 
-                              TextFormField(
-                                controller: _identifierController,
-                                keyboardType: TextInputType.emailAddress,
-                                textInputAction: TextInputAction.next,
-                                validator: (v) =>
-                                    v == null || v.trim().isEmpty
-                                        ? 'Enter email or username'
-                                        : null,
-                                decoration: _inputDecoration(
-                                  context,
-                                  hintText: 'Email or username',
-                                ),
-                              ),
-
-                              const SizedBox(height: 16),
-
-                              TextFormField(
-                                controller: _passwordController,
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) => _submit(),
-                                validator: (v) {
-                                  if (v == null || v.isEmpty) {
-                                    return 'Enter password';
-                                  }
-                                  if (v.length < 6) {
-                                    return 'Password must be at least 6 characters';
-                                  }
-                                  return null;
-                                },
-                                decoration: _inputDecoration(
-                                  context,
-                                  hintText: 'Password',
-                                  suffixIcon: IconButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        _obscurePassword = !_obscurePassword;
-                                      });
-                                    },
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
-                                      color: scheme.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                              if (_errorMessage != null) ...[
-                                const SizedBox(height: 12),
-                                Text(
-                                  _errorMessage!,
-                                  style: textTheme.bodySmall
-                                      ?.copyWith(color: Colors.red),
-                                ),
-                              ],
-
-                              const SizedBox(height: 18),
-
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: SizedBox(
-                                  width: 56,
-                                  height: 50,
-                                  child: ElevatedButton(
-                                    onPressed:
-                                        _isSubmitting ? null : _submit,
-                                    style: ElevatedButton.styleFrom(
-                                      shape: const CircleBorder(
-                                        side: BorderSide(width: 0.5),
-                                      ),
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                    child: _isSubmitting
-                                        ? const SizedBox(
-                                            height: 18,
-                                            width: 18,
-                                            child:
-                                                CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : const Icon(Icons.arrow_forward),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // 🔽 BOTTOM (ALWAYS FIXED)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children:  [
-                        Text("Don't have an account?", style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w400),),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (context) => const SignupFlowPage()),
-                            );
-                          },
-                          child: Text('Sign up', style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700)),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _buildBottomNote(context),
                 ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  // ---------------------------------------------------------
+  // BRAND HEADER
+  // ---------------------------------------------------------
+
+  Widget _buildBrandHeader(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return Row(
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: scheme.primary,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(
+            Icons.storefront_rounded,
+            color: scheme.onPrimary,
+            size: 25,
+          ),
+        ),
+
+        const SizedBox(width: 12),
+
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Shikela',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: scheme.onSurface,
+              ),
+            ),
+
+            Text(
+              'YOUR BUSINESS, CONNECTED.',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface.withValues(alpha: 0.48),
+                letterSpacing: 1.1,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------
+  // WELCOME SECTION
+  // ---------------------------------------------------------
+
+  Widget _buildWelcomeSection(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Welcome back.',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 31,
+            fontWeight: FontWeight.w800,
+            color: scheme.onSurface,
+          ),
+        ),
+
+        const SizedBox(height: 10),
+
+        Text(
+          'Sign in to continue managing your shop, '
+          'products and business.',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 14,
+            fontWeight: FontWeight.w400,
+            color: scheme.onSurface.withValues(alpha: 0.62),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------
+  // LOGIN FORM
+  // ---------------------------------------------------------
+
+  Widget _buildLoginForm(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return Form(
+      key: _formKey,
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // IDENTIFIER
+
+            _buildFieldLabel(context, 'Email or username'),
+
+            const SizedBox(height: 9),
+
+            TextFormField(
+              controller: _identifierController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              textCapitalization: TextCapitalization.none,
+              autofillHints: const [AutofillHints.username],
+              enabled: !_isSubmitting,
+              style: AppThemes.poppins(
+                context,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+              decoration: _buildInputDecoration(
+                context,
+                hint: 'Enter your email or username',
+                icon: Icons.person_outline_rounded,
+              ).copyWith(errorText: _identifierError),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Please enter your email or username';
+                }
+
+                return null;
+              },
+            ),
+
+            const SizedBox(height: 24),
+
+            // PASSWORD
+            _buildFieldLabel(context, 'Password'),
+
+            const SizedBox(height: 9),
+
+            TextFormField(
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              enabled: !_isSubmitting,
+              onFieldSubmitted: (_) => _submit(),
+              style: AppThemes.poppins(
+                context,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+              decoration:
+                  _buildInputDecoration(
+                    context,
+                    hint: 'Enter your password',
+                    icon: Icons.lock_outline_rounded,
+                  ).copyWith(
+                    errorText: _passwordError,
+                    suffixIcon: IconButton(
+                      tooltip: _obscurePassword
+                          ? 'Show password'
+                          : 'Hide password',
+                      onPressed: _isSubmitting
+                          ? null
+                          : () {
+                              setState(() {
+                                _obscurePassword = !_obscurePassword;
+                              });
+                            },
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        color: scheme.onSurface.withValues(alpha: 0.50),
+                        size: 21,
+                      ),
+                    ),
+                  ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Please enter your password';
+                }
+
+                return null;
+              },
+            ),
+
+            // ERROR MESSAGE
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              child: _errorMessage == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: _buildErrorBanner(context, _errorMessage!),
+                    ),
+            ),
+
+            const SizedBox(height: 30),
+
+            // LOGIN BUTTON
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: ElevatedButton(
+                onPressed: _isSubmitting ? null : _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  disabledBackgroundColor: scheme.primary.withValues(
+                    alpha: 0.55,
+                  ),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                ),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: _isSubmitting
+                      ? SizedBox(
+                          key: const ValueKey('loading'),
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: scheme.onPrimary,
+                          ),
+                        )
+                      : Row(
+                          key: const ValueKey('login'),
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Log in',
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.onPrimary,
+                              ),
+                            ),
+
+                            const SizedBox(width: 10),
+
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 19,
+                              color: scheme.onPrimary,
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------
+  // FIELD LABEL
+  // ---------------------------------------------------------
+
+  Widget _buildFieldLabel(BuildContext context, String label) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return Text(
+      label,
+      style: AppThemes.poppins(
+        context,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurface.withValues(alpha: 0.85),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------
+  // INPUT DECORATION
+  // ---------------------------------------------------------
+
+  InputDecoration _buildInputDecoration(
+    BuildContext context, {
+    required String hint,
+    required IconData icon,
+  }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    OutlineInputBorder border(Color color, [double width = 1]) {
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: color, width: width),
+      );
+    }
+
+    return InputDecoration(
+      hintText: hint,
+
+      hintStyle: AppThemes.poppins(
+        context,
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+        color: scheme.onSurface.withValues(alpha: 0.38),
+      ),
+
+      prefixIcon: Icon(
+        icon,
+        size: 21,
+        color: scheme.onSurface.withValues(alpha: 0.48),
+      ),
+
+      filled: true,
+
+      fillColor: scheme.onSurface.withValues(alpha: 0.035),
+
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+
+      border: border(scheme.onSurface.withValues(alpha: 0.12)),
+
+      enabledBorder: border(scheme.onSurface.withValues(alpha: 0.13)),
+
+      focusedBorder: border(scheme.primary, 1.5),
+
+      errorBorder: border(_errorColor),
+
+      focusedErrorBorder: border(_errorColor, 1.5),
+
+      errorStyle: AppThemes.poppins(
+        context,
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        color: _errorColor,
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------
+  // ERROR BANNER
+  // ---------------------------------------------------------
+
+  Widget _buildErrorBanner(BuildContext context, String message) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: _errorColor.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _errorColor.withValues(alpha: 0.20)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.error_outline_rounded, color: _errorColor, size: 20),
+
+          const SizedBox(width: 10),
+
+          Expanded(
+            child: Text(
+              message,
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: _errorColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------
+  // SIGNUP FOOTER
+  // ---------------------------------------------------------
+
+  Widget _buildSignupFooter(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          "Don't have an account?",
+          style: AppThemes.poppins(
+            context,
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            color: scheme.onSurface.withValues(alpha: 0.60),
+          ),
+        ),
+
+        TextButton(
+          onPressed: _isSubmitting
+              ? null
+              : () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (context) => const SignupFlowPage(),
+                    ),
+                  );
+                },
+          style: TextButton.styleFrom(
+            foregroundColor: scheme.primary,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: const Size(44, 44),
+          ),
+          child: Text(
+            'Create account',
+            style: AppThemes.poppins(
+              context,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: scheme.primary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------
+  // BOTTOM NOTE
+  // ---------------------------------------------------------
+
+  Widget _buildBottomNote(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.verified_user_outlined,
+          size: 14,
+          color: scheme.onSurface.withValues(alpha: 0.38),
+        ),
+
+        const SizedBox(width: 6),
+
+        Text(
+          'Your business journey starts here.',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 11,
+            fontWeight: FontWeight.w400,
+            color: scheme.onSurface.withValues(alpha: 0.42),
+          ),
+        ),
+      ],
     );
   }
 }

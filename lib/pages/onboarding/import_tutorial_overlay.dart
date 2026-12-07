@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shop_manager/pages/add_product_page.dart';
 import 'package:shop_manager/pages/onboarding/onboarding_tutorial_kit.dart';
+import 'package:shop_manager/navigation/seller_navigation.dart';
+import 'package:shop_manager/services/auth_service.dart';
 
 /// Onboarding wrapper that shows a swipeable tutorial the first time a user
 /// lands on the "add product" flow, then reveals the existing AddProductPage.
@@ -50,23 +53,28 @@ class _OnboardingAddProductPageState extends State<OnboardingAddProductPage> {
   Future<void> _maybeShowTutorial() async {
     if (_tutorialShown) return;
     _tutorialShown = true;
+    final String userId = AuthSessionStore.user?.id ?? 'unknown';
+    final String tutorialKey = 'product_tutorial_seen_$userId';
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    if (!mounted || preferences.getBool(tutorialKey) == true) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const _TutorialSheet(),
     );
+    await preferences.setBool(tutorialKey, true);
   }
 
   @override
-  @override
-Widget build(BuildContext context) {
-  return AddProductPage(
-    onProductSaved: () {
-      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
-    },
-  );
-}
+  Widget build(BuildContext context) {
+    return AddProductPage(
+      onProductSaved: () {
+        if (!mounted) return;
+        replaceWithSellerHome(context);
+      },
+    );
+  }
 }
 
 class _TutorialSheet extends StatelessWidget {

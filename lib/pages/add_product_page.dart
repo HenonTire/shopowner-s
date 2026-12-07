@@ -1,11 +1,16 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shop_manager/models/product.dart';
 import 'package:shop_manager/providers/product_providers.dart';
 import 'package:shop_manager/services/product_repository.dart';
 import 'package:shop_manager/theme/app_themes.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // ─── Variant model (local, for form state only) ───────────────────────────────
 class _VariantEntry {
@@ -69,7 +74,10 @@ class ProfileSectionCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Text(
                   title,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -89,7 +97,12 @@ class ProfileSectionCard extends StatelessWidget {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 class AddProductPage extends ConsumerStatefulWidget {
-  const AddProductPage({super.key, this.onProductSaved, this.onCancel, this.existingProduct});
+  const AddProductPage({
+    super.key,
+    this.onProductSaved,
+    this.onCancel,
+    this.existingProduct,
+  });
 
   final VoidCallback? onProductSaved;
   final VoidCallback? onCancel;
@@ -100,30 +113,39 @@ class AddProductPage extends ConsumerStatefulWidget {
   @override
   ConsumerState<AddProductPage> createState() => _AddProductPageState();
 }
-class _AddProductPageState extends ConsumerState<AddProductPage> {
 
+class _AddProductPageState extends ConsumerState<AddProductPage> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final FocusNode _nameFocus = FocusNode();
+  final FocusNode _priceFocus = FocusNode();
+  Map<String, String> _fieldErrors = <String, String>{};
 
   // Basic info controllers
-  final TextEditingController _nameController      = TextEditingController();
-  final TextEditingController _descController      = TextEditingController();
-  final TextEditingController _priceController     = TextEditingController();
-  final TextEditingController _weightController    = TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _descController = TextEditingController();
+  final TextEditingController _priceController = TextEditingController();
+  final TextEditingController _weightController = TextEditingController();
   final TextEditingController _dimensionsController = TextEditingController();
-  final TextEditingController _tagsController      = TextEditingController();
+  final TextEditingController _tagsController = TextEditingController();
 
   String _selectedCategory = 'General';
-  bool   _isActive         = true;
-  int    _stock            = 0;
+  bool _isActive = true;
+  int _stock = 0;
 
-  final List<_VariantEntry> _variants    = <_VariantEntry>[];
-  final List<_MediaEntry>   _mediaEntries = <_MediaEntry>[];
-  final ImagePicker         _imagePicker  = ImagePicker();
+  final List<_VariantEntry> _variants = <_VariantEntry>[];
+  final List<_MediaEntry> _mediaEntries = <_MediaEntry>[];
+  final ImagePicker _imagePicker = ImagePicker();
 
-  List<ProductMedia>        _existingMedia = <ProductMedia>[];   // ← NEW
- 
+  List<ProductMedia> _existingMedia = <ProductMedia>[]; // ← NEW
 
   bool _isSaving = false;
+  Timer? _draftTimer;
+  late final String _draftKey;
+  bool _draftReady = false;
+  bool _restoringDraft = false;
+  bool _userEditedDraft = false;
+  bool _hasSavedDraft = false;
+  bool _draftStorageWarning = false;
 
   final List<String> _baseCategories = <String>[
     'General',
@@ -136,16 +158,19 @@ class _AddProductPageState extends ConsumerState<AddProductPage> {
   List<String> get _categories {
     final List<String> combined = List<String>.from(_baseCategories);
     if (_selectedCategory.isNotEmpty &&
-        !combined.any((String c) => c.toLowerCase() == _selectedCategory.toLowerCase())) {
+        !combined.any(
+          (String c) => c.toLowerCase() == _selectedCategory.toLowerCase(),
+        )) {
       combined.add(_selectedCategory);
     }
     return combined;
   }
   // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
-@override
+  @override
   void initState() {
     super.initState();
+    _draftKey = 'product_form_draft_${widget.existingProduct?.id ?? 'new'}';
     final Product? p = widget.existingProduct;
     if (p != null) {
       _nameController.text = p.name;
@@ -156,7 +181,7 @@ class _AddProductPageState extends ConsumerState<AddProductPage> {
       _tagsController.text = p.tags.join(', ');
       _selectedCategory = _resolveCategory(p.category);
       _isActive = p.isActive;
-      
+
       _stock = p.stock;
       _existingMedia = List<ProductMedia>.from(p.media);
       for (final ProductVariant v in p.variants) {
@@ -169,13 +194,16 @@ class _AddProductPageState extends ConsumerState<AddProductPage> {
       }
     }
     // Rebuild preview on every keystroke
-    _nameController.addListener(_rebuild);
-    _priceController.addListener(_rebuild);
-    _descController.addListener(_rebuild);
-    _tagsController.addListener(_rebuild);
+    _nameController.addListener(() => _onFieldChanged('name'));
+    _priceController.addListener(() => _onFieldChanged('price'));
+    _descController.addListener(() => _onFieldChanged('description'));
+    _weightController.addListener(() => _onFieldChanged('weight'));
+    _dimensionsController.addListener(() => _onFieldChanged('dimensions'));
+    _tagsController.addListener(() => _onFieldChanged('tags'));
+    _restoreDraft();
   }
 
-String _resolveCategory(String? rawCategory) {
+  String _resolveCategory(String? rawCategory) {
     if (rawCategory == null || rawCategory.trim().isEmpty) return 'General';
     final String match = _baseCategories.firstWhere(
       (String c) => c.toLowerCase() == rawCategory.trim().toLowerCase(),
@@ -183,10 +211,185 @@ String _resolveCategory(String? rawCategory) {
     );
     return match;
   }
-  void _rebuild() => setState(() {});
+
+  void _onFieldChanged(String field) {
+    _userEditedDraft = true;
+    _scheduleDraftSave();
+    if (_fieldErrors.containsKey(field)) {
+      setState(() {
+        _fieldErrors = Map<String, String>.of(_fieldErrors)..remove(field);
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  Future<void> _restoreDraft() async {
+    try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final String? encoded = preferences.getString(_draftKey);
+      if (encoded != null && !_userEditedDraft) {
+        final Map<String, dynamic> draft =
+            jsonDecode(encoded) as Map<String, dynamic>;
+        _restoringDraft = true;
+        _nameController.text = draft['name'] as String? ?? '';
+        _descController.text = draft['description'] as String? ?? '';
+        _priceController.text = draft['price'] as String? ?? '';
+        _weightController.text = draft['weight'] as String? ?? '';
+        _dimensionsController.text = draft['dimensions'] as String? ?? '';
+        _tagsController.text = draft['tags'] as String? ?? '';
+        _selectedCategory = draft['category'] as String? ?? 'General';
+        _isActive = draft['active'] as bool? ?? true;
+        _stock = draft['stock'] as int? ?? 0;
+        final List<dynamic> variants =
+            draft['variants'] as List<dynamic>? ?? <dynamic>[];
+        _variants
+          ..clear()
+          ..addAll(
+            variants.whereType<Map<String, dynamic>>().map(
+              (Map<String, dynamic> value) => _VariantEntry()
+                ..name = value['name'] as String? ?? ''
+                ..price = value['price'] as String? ?? ''
+                ..color = value['color'] as String? ?? ''
+                ..size = value['size'] as String? ?? '',
+            ),
+          );
+        if (mounted) setState(() => _hasSavedDraft = true);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _draftStorageWarning = true);
+    } finally {
+      _restoringDraft = false;
+      _draftReady = true;
+      if (_userEditedDraft) _scheduleDraftSave();
+    }
+  }
+
+  void _scheduleDraftSave() {
+    if (!_draftReady || _restoringDraft) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final SharedPreferences preferences =
+            await SharedPreferences.getInstance();
+        await preferences.setString(
+          _draftKey,
+          jsonEncode(<String, Object>{
+            'name': _nameController.text,
+            'description': _descController.text,
+            'price': _priceController.text,
+            'weight': _weightController.text,
+            'dimensions': _dimensionsController.text,
+            'tags': _tagsController.text,
+            'category': _selectedCategory,
+            'active': _isActive,
+            'stock': _stock,
+            'variants': _variants
+                .map(
+                  (_VariantEntry variant) => <String, String>{
+                    'name': variant.name,
+                    'price': variant.price,
+                    'color': variant.color,
+                    'size': variant.size,
+                  },
+                )
+                .toList(),
+          }),
+        );
+        if (mounted) {
+          setState(() {
+            _hasSavedDraft = true;
+            _draftStorageWarning = false;
+          });
+        }
+      } catch (_) {
+        if (mounted) setState(() => _draftStorageWarning = true);
+      }
+    });
+  }
+
+  Future<void> _discardDraft() async {
+    _draftTimer?.cancel();
+    try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      await preferences.remove(_draftKey);
+      if (!mounted) return;
+      _restoringDraft = true;
+      final Product? product = widget.existingProduct;
+      _nameController.text = product?.name ?? '';
+      _descController.text = product?.description ?? '';
+      _priceController.text = product?.price.toString() ?? '';
+      _weightController.text = product?.weight?.toString() ?? '';
+      _dimensionsController.text = product?.dimensions ?? '';
+      _tagsController.text = product?.tags.join(', ') ?? '';
+      setState(() {
+        _selectedCategory = _resolveCategory(product?.category);
+        _isActive = product?.isActive ?? true;
+        _stock = product?.stock ?? 0;
+        _variants.clear();
+        if (product != null) {
+          for (final ProductVariant variant in product.variants) {
+            _variants.add(
+              _VariantEntry()
+                ..name = variant.variantName
+                ..price = variant.price.toString()
+                ..color = variant.attributes['color'] ?? ''
+                ..size = variant.attributes['size'] ?? '',
+            );
+          }
+        }
+        _hasSavedDraft = false;
+        _draftStorageWarning = false;
+      });
+      _restoringDraft = false;
+    } catch (_) {
+      _restoringDraft = false;
+      if (mounted) setState(() => _draftStorageWarning = true);
+    }
+  }
+
+  Future<void> _clearDraftAfterSave() async {
+    _draftTimer?.cancel();
+    try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      await preferences.remove(_draftKey);
+      if (mounted) setState(() => _hasSavedDraft = false);
+    } catch (_) {
+      if (mounted) setState(() => _draftStorageWarning = true);
+    }
+  }
+
+  Future<void> _focusFirstInvalidField(Map<String, String> errors) async {
+    FocusNode? focus;
+    for (final String key in errors.keys) {
+      if (key == 'name' || key == 'product_name') {
+        focus = _nameFocus;
+        break;
+      }
+      if (key == 'price') {
+        focus = _priceFocus;
+        break;
+      }
+    }
+    if (focus == null) return;
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    focus.requestFocus();
+    final BuildContext? fieldContext = focus.context;
+    if (fieldContext != null && fieldContext.mounted) {
+      await Scrollable.ensureVisible(fieldContext);
+    }
+  }
 
   @override
   void dispose() {
+    _draftTimer?.cancel();
+    _nameFocus.dispose();
+    _priceFocus.dispose();
     _nameController.dispose();
     _descController.dispose();
     _priceController.dispose();
@@ -206,17 +409,20 @@ String _resolveCategory(String? rawCategory) {
 
   Future<void> _pickImages() async {
     try {
-      final List<XFile> images =
-          await _imagePicker.pickMultiImage(imageQuality: 85);
+      final List<XFile> images = await _imagePicker.pickMultiImage(
+        imageQuality: 85,
+      );
       if (!mounted) return;
       for (final XFile image in images) {
         final Uint8List bytes = await image.readAsBytes();
         setState(() {
-          _mediaEntries.add(_MediaEntry(
-            bytes: bytes,
-            fileName: image.name,
-            isPrimary: _mediaEntries.isEmpty,
-          ));
+          _mediaEntries.add(
+            _MediaEntry(
+              bytes: bytes,
+              fileName: image.name,
+              isPrimary: _mediaEntries.isEmpty,
+            ),
+          );
         });
       }
     } on PlatformException catch (_) {
@@ -243,27 +449,37 @@ String _resolveCategory(String? rawCategory) {
     });
   }
 
-  void _addVariant()         => setState(() => _variants.add(_VariantEntry()));
-  void _removeVariant(int i) => setState(() => _variants.removeAt(i));
+  void _addVariant() {
+    setState(() => _variants.add(_VariantEntry()));
+    _userEditedDraft = true;
+    _scheduleDraftSave();
+  }
 
-void _showSnack(String msg, {bool error = false}) {
-  final ColorScheme scheme = Theme.of(context).colorScheme;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        msg,
-        style: AppThemes.poppins(
-          context,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: error ? Colors.red.shade100 : scheme.onInverseSurface,
+  void _removeVariant(int i) {
+    setState(() => _variants.removeAt(i));
+    _userEditedDraft = true;
+    _scheduleDraftSave();
+  }
+
+  void _showSnack(String msg, {bool error = false}) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          msg,
+          style: AppThemes.poppins(
+            context,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: error ? Colors.red.shade100 : scheme.onInverseSurface,
+          ),
         ),
+        backgroundColor: error ? Colors.red.shade800 : scheme.inverseSurface,
       ),
-      backgroundColor: error ? Colors.red.shade800 : scheme.inverseSurface,
-    ),
-  );
-}
-Future<void> _save() async {
+    );
+  }
+
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate() || _isSaving) return;
     setState(() => _isSaving = true);
 
@@ -280,21 +496,25 @@ Future<void> _save() async {
         tags: _parsedTags,
         isActive: _isActive,
         variants: _variants
-            .map((_VariantEntry v) => ProductVariantRequest(
-                  variantName: v.name,
-                  price: double.tryParse(v.price) ?? 0,
-                  color: v.color.isEmpty ? null : v.color,
-                  size: v.size.isEmpty ? null : v.size,
-                ))
+            .map(
+              (_VariantEntry v) => ProductVariantRequest(
+                variantName: v.name,
+                price: double.tryParse(v.price) ?? 0,
+                color: v.color.isEmpty ? null : v.color,
+                size: v.size.isEmpty ? null : v.size,
+              ),
+            )
             .toList(),
         media: _mediaEntries
-            .map((_MediaEntry m) => ProductMediaRequest(
-                  bytes: m.bytes,
-                  fileName: m.fileName,
-                  caption: m.caption,
-                  isPrimary: m.isPrimary,
-                  order: _mediaEntries.indexOf(m) + 1,
-                ))
+            .map(
+              (_MediaEntry m) => ProductMediaRequest(
+                bytes: m.bytes,
+                fileName: m.fileName,
+                caption: m.caption,
+                isPrimary: m.isPrimary,
+                order: _mediaEntries.indexOf(m) + 1,
+              ),
+            )
             .toList(),
       );
 
@@ -304,16 +524,24 @@ Future<void> _save() async {
 
       if (!mounted) return;
 
+      await _clearDraftAfterSave();
+      if (!mounted) return;
       ref.invalidate(productsProvider);
 
-      _showSnack(widget.isEditing
-          ? 'Product "${product.name}" updated!'
-          : 'Product "${product.name}" saved!');
+      _showSnack(
+        widget.isEditing
+            ? 'Product "${product.name}" updated!'
+            : 'Product "${product.name}" saved!',
+      );
 
       widget.onProductSaved?.call();
     } catch (e) {
       if (!mounted) return;
-      _showSnack('Failed: $e', error: true);
+      if (e is AppException && e.fieldErrors.isNotEmpty) {
+        setState(() => _fieldErrors = e.fieldErrors);
+        _focusFirstInvalidField(e.fieldErrors);
+      }
+      _showSnack(safeUserMessage(e), error: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -324,9 +552,9 @@ Future<void> _save() async {
   Widget _buildLivePreview() {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final String name  = _nameController.text.trim();
+    final String name = _nameController.text.trim();
     final String price = _priceController.text.trim();
-    final String desc  = _descController.text.trim();
+    final String desc = _descController.text.trim();
 
     final _MediaEntry? primaryMedia = _mediaEntries.isEmpty
         ? null
@@ -345,7 +573,6 @@ Future<void> _save() async {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-
           // ── Preview header ─────────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
@@ -357,21 +584,29 @@ Future<void> _save() async {
                     color: scheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(7),
                   ),
-                  child: Icon(Icons.visibility_outlined,
-                      size: 14, color: scheme.primary),
+                  child: Icon(
+                    Icons.visibility_outlined,
+                    size: 14,
+                    color: scheme.primary,
+                  ),
                 ),
                 const SizedBox(width: 7),
                 Text(
                   'Live Preview',
-                  style: AppThemes.poppins(context,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.primary),
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
                 ),
                 const Spacer(),
                 // Active / inactive badge
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: _isActive
                         ? Colors.green.withValues(alpha: 0.15)
@@ -392,12 +627,14 @@ Future<void> _save() async {
                       const SizedBox(width: 4),
                       Text(
                         _isActive ? 'Active' : 'Inactive',
-                        style: AppThemes.poppins(context,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: _isActive
-                                ? Colors.green.shade700
-                                : Colors.orange.shade700),
+                        style: AppThemes.poppins(
+                          context,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: _isActive
+                              ? Colors.green.shade700
+                              : Colors.orange.shade700,
+                        ),
                       ),
                     ],
                   ),
@@ -425,7 +662,6 @@ Future<void> _save() async {
               ),
               child: Row(
                 children: <Widget>[
-
                   // Image thumbnail
                   ClipRRect(
                     borderRadius: const BorderRadius.only(
@@ -433,8 +669,12 @@ Future<void> _save() async {
                       bottomLeft: Radius.circular(14),
                     ),
                     child: primaryMedia != null
-                        ? Image.memory(primaryMedia.bytes,
-                            width: 90, height: 110, fit: BoxFit.cover)
+                        ? Image.memory(
+                            primaryMedia.bytes,
+                            width: 90,
+                            height: 110,
+                            fit: BoxFit.cover,
+                          )
                         : Container(
                             width: 90,
                             height: 110,
@@ -442,16 +682,22 @@ Future<void> _save() async {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
-                                Icon(Icons.image_outlined,
-                                    color: scheme.primary.withValues(alpha: 0.35),
-                                    size: 26),
+                                Icon(
+                                  Icons.image_outlined,
+                                  color: scheme.primary.withValues(alpha: 0.35),
+                                  size: 26,
+                                ),
                                 const SizedBox(height: 4),
                                 Text(
                                   'No image',
-                                  style: AppThemes.poppins(context,
-                                      fontSize: 8,
-                                      color: scheme.onSurface.withValues(alpha: 0.35),
-                                      fontWeight: FontWeight.w500),
+                                  style: AppThemes.poppins(
+                                    context,
+                                    fontSize: 8,
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.35,
+                                    ),
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ],
                             ),
@@ -462,20 +708,23 @@ Future<void> _save() async {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-
                           // Name
                           Text(
                             name.isEmpty ? 'Product name...' : name,
-                            style: AppThemes.poppins(context,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: name.isEmpty
-                                    ? scheme.onSurface.withValues(alpha: 0.3)
-                                    : scheme.onSurface),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: name.isEmpty
+                                  ? scheme.onSurface.withValues(alpha: 0.3)
+                                  : scheme.onSurface,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -484,17 +733,21 @@ Future<void> _save() async {
                           // Category chip
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2),
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: scheme.primary.withValues(alpha: 0.09),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               _selectedCategory,
-                              style: AppThemes.poppins(context,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.primary),
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.primary,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 5),
@@ -503,10 +756,12 @@ Future<void> _save() async {
                           if (desc.isNotEmpty)
                             Text(
                               desc,
-                              style: AppThemes.poppins(context,
-                                  fontSize: 10,
-                                  color: scheme.onSurface.withValues(alpha: 0.55),
-                                  fontWeight: FontWeight.w400),
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 10,
+                                color: scheme.onSurface.withValues(alpha: 0.55),
+                                fontWeight: FontWeight.w400,
+                              ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -520,27 +775,34 @@ Future<void> _save() async {
                                 price.isEmpty
                                     ? 'ETB —'
                                     : 'ETB ${double.tryParse(price)?.toStringAsFixed(2) ?? price}',
-                                style: AppThemes.poppins(context,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: price.isEmpty
-                                        ? scheme.onSurface.withValues(alpha: 0.25)
-                                        : scheme.primary),
+                                style: AppThemes.poppins(
+                                  context,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: price.isEmpty
+                                      ? scheme.onSurface.withValues(alpha: 0.25)
+                                      : scheme.primary,
+                                ),
                               ),
                               const Spacer(),
                               Text(
                                 'Stock: $_stock',
-                                style: AppThemes.poppins(context,
-                                    fontSize: 9,
-                                    color: scheme.onSurface.withValues(alpha: 0.45),
-                                    fontWeight: FontWeight.w500),
+                                style: AppThemes.poppins(
+                                  context,
+                                  fontSize: 9,
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.45,
+                                  ),
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ],
                           ),
 
                           // Variant chips (up to 3)
                           if (_variants.any(
-                              (_VariantEntry v) => v.name.isNotEmpty)) ...<Widget>[
+                            (_VariantEntry v) => v.name.isNotEmpty,
+                          )) ...<Widget>[
                             const SizedBox(height: 5),
                             Wrap(
                               spacing: 4,
@@ -548,23 +810,31 @@ Future<void> _save() async {
                               children: _variants
                                   .where((_VariantEntry v) => v.name.isNotEmpty)
                                   .take(3)
-                                  .map((_VariantEntry v) => Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color:
-                                              scheme.onSurface.withValues(alpha: 0.07),
-                                          borderRadius: BorderRadius.circular(5),
+                                  .map(
+                                    (_VariantEntry v) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: scheme.onSurface.withValues(
+                                          alpha: 0.07,
                                         ),
-                                        child: Text(
-                                          v.name,
-                                          style: AppThemes.poppins(context,
-                                              fontSize: 8,
-                                              fontWeight: FontWeight.w600,
-                                              color: scheme.onSurface
-                                                  .withValues(alpha: 0.6)),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        v.name,
+                                        style: AppThemes.poppins(
+                                          context,
+                                          fontSize: 8,
+                                          fontWeight: FontWeight.w600,
+                                          color: scheme.onSurface.withValues(
+                                            alpha: 0.6,
+                                          ),
                                         ),
-                                      ))
+                                      ),
+                                    ),
+                                  )
                                   .toList(),
                             ),
                           ],
@@ -576,14 +846,19 @@ Future<void> _save() async {
                               spacing: 4,
                               children: _parsedTags
                                   .take(3)
-                                  .map((String tag) => Text(
-                                        '#$tag',
-                                        style: AppThemes.poppins(context,
-                                            fontSize: 8,
-                                            color:
-                                                scheme.primary.withValues(alpha: 0.6),
-                                            fontWeight: FontWeight.w500),
-                                      ))
+                                  .map(
+                                    (String tag) => Text(
+                                      '#$tag',
+                                      style: AppThemes.poppins(
+                                        context,
+                                        fontSize: 8,
+                                        color: scheme.primary.withValues(
+                                          alpha: 0.6,
+                                        ),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  )
                                   .toList(),
                             ),
                           ],
@@ -602,15 +877,20 @@ Future<void> _save() async {
               padding: const EdgeInsets.only(left: 14, bottom: 12),
               child: Row(
                 children: <Widget>[
-                  Icon(Icons.photo_library_outlined,
-                      size: 12, color: scheme.onSurface.withValues(alpha: 0.4)),
+                  Icon(
+                    Icons.photo_library_outlined,
+                    size: 12,
+                    color: scheme.onSurface.withValues(alpha: 0.4),
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     '${_mediaEntries.length} images',
-                    style: AppThemes.poppins(context,
-                        fontSize: 10,
-                        color: scheme.onSurface.withValues(alpha: 0.4),
-                        fontWeight: FontWeight.w500),
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 10,
+                      color: scheme.onSurface.withValues(alpha: 0.4),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -639,8 +919,11 @@ Future<void> _save() async {
           const SizedBox(width: 8),
           Text(
             title,
-            style: AppThemes.poppins(context,
-                fontSize: 13, fontWeight: FontWeight.w700),
+            style: AppThemes.poppins(
+              context,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -668,31 +951,41 @@ Future<void> _save() async {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop    = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
 
     final InputDecorationTheme inputTheme = InputDecorationTheme(
       filled: true,
       fillColor: scheme.onPrimary.withValues(alpha: 0.04),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      labelStyle: AppThemes.poppins(context,
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: scheme.onSurface.withValues(alpha: 0.64)),
+      labelStyle: AppThemes.poppins(
+        context,
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        color: scheme.onSurface.withValues(alpha: 0.64),
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide:
-            BorderSide(color: scheme.onSurface.withValues(alpha: 0.15), width: 0.8),
+        borderSide: BorderSide(
+          color: scheme.onSurface.withValues(alpha: 0.15),
+          width: 0.8,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide:
-            BorderSide(color: scheme.onSurface.withValues(alpha: 0.15), width: 0.8),
+        borderSide: BorderSide(
+          color: scheme.onSurface.withValues(alpha: 0.15),
+          width: 0.8,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide:
-            BorderSide(color: scheme.primary.withValues(alpha: 0.50), width: 1),
+        borderSide: BorderSide(
+          color: scheme.primary.withValues(alpha: 0.50),
+          width: 1,
+        ),
       ),
     );
 
@@ -715,14 +1008,15 @@ Future<void> _save() async {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: <Widget>[
-
                   // ── Header ────────────────────────────────────────────────
                   Row(
                     children: <Widget>[
                       IconButton(
                         onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                            size: 18),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 18,
+                        ),
                       ),
                       const SizedBox(width: 4),
                       Expanded(
@@ -731,18 +1025,38 @@ Future<void> _save() async {
                           children: <Widget>[
                             Text(
                               widget.isEditing ? 'Edit Product' : 'Add Product',
-                              style: AppThemes.poppins(context,
-                                  fontSize: 20, fontWeight: FontWeight.w700),
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             Text(
                               widget.isEditing
                                   ? 'Update details, variants, and media.'
-                                  : 'Fill in details, variants, and media.',)
+                                  : 'Fill in details, variants, and media.',
+                            ),
                           ],
                         ),
                       ),
                     ],
                   ),
+                  if (_draftStorageWarning)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 8),
+                      child: Text(
+                        'Your draft could not be saved on this device.',
+                        style: TextStyle(color: scheme.error, fontSize: 12),
+                      ),
+                    ),
+                  if (_hasSavedDraft)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _discardDraft,
+                        child: const Text('Discard saved draft'),
+                      ),
+                    ),
                   const SizedBox(height: 16),
 
                   // ── Live Preview ──────────────────────────────────────────
@@ -753,15 +1067,23 @@ Future<void> _save() async {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        _sectionHeader('Basic Info', Icons.info_outline_rounded),
+                        _sectionHeader(
+                          'Basic Info',
+                          Icons.info_outline_rounded,
+                        ),
                         TextFormField(
                           controller: _nameController,
-                          decoration: const InputDecoration(
-                              labelText: 'Product name *'),
+                          focusNode: _nameFocus,
+                          decoration: InputDecoration(
+                            labelText: 'Product name *',
+                            errorText:
+                                _fieldErrors['name'] ??
+                                _fieldErrors['product_name'],
+                          ),
                           validator: (String? v) =>
                               (v == null || v.trim().length < 3)
-                                  ? 'At least 3 characters'
-                                  : null,
+                              ? 'At least 3 characters'
+                              : null,
                         ),
                         const SizedBox(height: 10),
                         TextFormField(
@@ -776,14 +1098,23 @@ Future<void> _save() async {
                         DropdownButtonFormField<String>(
                           initialValue: _selectedCategory,
                           isExpanded: true,
-                          decoration:
-                              const InputDecoration(labelText: 'Category'),
+                          decoration: const InputDecoration(
+                            labelText: 'Category',
+                          ),
                           items: _categories
-                              .map((String c) => DropdownMenuItem<String>(
-                                  value: c, child: Text(c)))
+                              .map(
+                                (String c) => DropdownMenuItem<String>(
+                                  value: c,
+                                  child: Text(c),
+                                ),
+                              )
                               .toList(),
                           onChanged: (String? v) {
-                            if (v != null) setState(() => _selectedCategory = v);
+                            if (v != null) {
+                              setState(() => _selectedCategory = v);
+                              _userEditedDraft = true;
+                              _scheduleDraftSave();
+                            }
                           },
                         ),
                         const SizedBox(height: 10),
@@ -792,15 +1123,19 @@ Future<void> _save() async {
                             Expanded(
                               child: TextFormField(
                                 controller: _priceController,
+                                focusNode: _priceFocus,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
-                                        decimal: true),
-                                decoration: const InputDecoration(
-                                    labelText: 'Price (ETB) *'),
+                                      decimal: true,
+                                    ),
+                                decoration: InputDecoration(
+                                  labelText: 'Price (ETB) *',
+                                  errorText: _fieldErrors['price'],
+                                ),
                                 validator: (String? v) =>
                                     (double.tryParse(v?.trim() ?? '') ?? 0) <= 0
-                                        ? 'Enter a valid price'
-                                        : null,
+                                    ? 'Enter a valid price'
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -809,23 +1144,30 @@ Future<void> _save() async {
                                 initialValue: '0',
                                 keyboardType: TextInputType.number,
                                 decoration: const InputDecoration(
-                                    labelText: 'Default stock'),
-                                onChanged: (String v) =>
-                                    setState(() => _stock =
-                                        int.tryParse(v.trim()) ?? 0),
+                                  labelText: 'Default stock',
+                                ),
+                                onChanged: (String v) {
+                                  setState(() {
+                                    _stock = int.tryParse(v.trim()) ?? 0;
+                                  });
+                                  _userEditedDraft = true;
+                                  _scheduleDraftSave();
+                                },
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 16),
                         Text(
-                        'Weight and dimensions  optional.',
-                        style: AppThemes.poppins(context,
+                          'Weight and dimensions  optional.',
+                          style: AppThemes.poppins(
+                            context,
                             fontSize: 10,
                             color: scheme.onSurface.withValues(alpha: 0.50),
-                            fontWeight: FontWeight.w500),
-                      ),
-                      SizedBox(height: 10),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        SizedBox(height: 10),
                         Row(
                           children: <Widget>[
                             Expanded(
@@ -833,9 +1175,11 @@ Future<void> _save() async {
                                 controller: _weightController,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
-                                        decimal: true),
+                                      decimal: true,
+                                    ),
                                 decoration: const InputDecoration(
-                                    labelText: 'Weight (kg)'),
+                                  labelText: 'Weight (kg)',
+                                ),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -863,15 +1207,20 @@ Future<void> _save() async {
                         const SizedBox(height: 10),
                         Row(
                           children: <Widget>[
-                            Icon(Icons.check_circle_outline_rounded,
-                                size: 17,
-                                color: scheme.onSurface.withValues(alpha: 0.55)),
+                            Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 17,
+                              color: scheme.onSurface.withValues(alpha: 0.55),
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Active (visible to buyers)',
-                                style: AppThemes.poppins(context,
-                                    fontSize: 12, fontWeight: FontWeight.w500),
+                                style: AppThemes.poppins(
+                                  context,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
                             Transform.scale(
@@ -880,8 +1229,11 @@ Future<void> _save() async {
                                 materialTapTargetSize:
                                     MaterialTapTargetSize.shrinkWrap,
                                 value: _isActive,
-                                onChanged: (bool v) =>
-                                    setState(() => _isActive = v),
+                                onChanged: (bool v) {
+                                  setState(() => _isActive = v);
+                                  _userEditedDraft = true;
+                                  _scheduleDraftSave();
+                                },
                               ),
                             ),
                           ],
@@ -895,15 +1247,15 @@ Future<void> _save() async {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        _sectionHeader(
-                            'Media', Icons.photo_library_outlined),
+                        _sectionHeader('Media', Icons.photo_library_outlined),
                         if (_existingMedia.isNotEmpty) ...<Widget>[
                           SizedBox(
                             height: 72,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               itemCount: _existingMedia.length,
-                              separatorBuilder: (_, __) => const SizedBox(width: 8),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: 8),
                               itemBuilder: (BuildContext context, int i) {
                                 final ProductMedia m = _existingMedia[i];
                                 return Stack(
@@ -918,9 +1270,13 @@ Future<void> _save() async {
                                         errorBuilder: (_, __, ___) => Container(
                                           width: 72,
                                           height: 72,
-                                          color: scheme.primary.withValues(alpha: 0.08),
-                                          child: Icon(Icons.image_outlined,
-                                              color: scheme.primary),
+                                          color: scheme.primary.withValues(
+                                            alpha: 0.08,
+                                          ),
+                                          child: Icon(
+                                            Icons.image_outlined,
+                                            color: scheme.primary,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -928,16 +1284,20 @@ Future<void> _save() async {
                                       top: 4,
                                       right: 4,
                                       child: GestureDetector(
-                                        onTap: () =>
-                                            setState(() => _existingMedia.removeAt(i)),
+                                        onTap: () => setState(
+                                          () => _existingMedia.removeAt(i),
+                                        ),
                                         child: Container(
                                           padding: const EdgeInsets.all(2),
                                           decoration: const BoxDecoration(
                                             color: Colors.black54,
                                             shape: BoxShape.circle,
                                           ),
-                                          child: const Icon(Icons.close_rounded,
-                                              size: 13, color: Colors.white),
+                                          child: const Icon(
+                                            Icons.close_rounded,
+                                            size: 13,
+                                            color: Colors.white,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -949,10 +1309,12 @@ Future<void> _save() async {
                           const SizedBox(height: 8),
                           Text(
                             'Existing images. New images added below will be uploaded too.',
-                            style: AppThemes.poppins(context,
-                                fontSize: 9,
-                                color: scheme.onSurface.withValues(alpha: 0.50),
-                                fontWeight: FontWeight.w500),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 9,
+                              color: scheme.onSurface.withValues(alpha: 0.50),
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                           const SizedBox(height: 10),
                         ],
@@ -972,15 +1334,20 @@ Future<void> _save() async {
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: <Widget>[
-                                    Icon(Icons.add_photo_alternate_outlined,
-                                        color: scheme.primary, size: 28),
+                                    Icon(
+                                      Icons.add_photo_alternate_outlined,
+                                      color: scheme.primary,
+                                      size: 28,
+                                    ),
                                     const SizedBox(height: 6),
                                     Text(
                                       'Tap to add images',
-                                      style: AppThemes.poppins(context,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: scheme.primary),
+                                      style: AppThemes.poppins(
+                                        context,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: scheme.primary,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1002,16 +1369,20 @@ Future<void> _save() async {
                                     child: Container(
                                       width: 80,
                                       decoration: BoxDecoration(
-                                        color:
-                                            scheme.primary.withValues(alpha: 0.06),
-                                        borderRadius:
-                                            BorderRadius.circular(12),
+                                        color: scheme.primary.withValues(
+                                          alpha: 0.06,
+                                        ),
+                                        borderRadius: BorderRadius.circular(12),
                                         border: Border.all(
-                                            color: scheme.primary
-                                                .withValues(alpha: 0.20)),
+                                          color: scheme.primary.withValues(
+                                            alpha: 0.20,
+                                          ),
+                                        ),
                                       ),
-                                      child: Icon(Icons.add_rounded,
-                                          color: scheme.primary),
+                                      child: Icon(
+                                        Icons.add_rounded,
+                                        color: scheme.primary,
+                                      ),
                                     ),
                                   );
                                 }
@@ -1024,21 +1395,26 @@ Future<void> _save() async {
                                         width: 80,
                                         height: 100,
                                         decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                           border: Border.all(
                                             color: entry.isPrimary
                                                 ? scheme.primary
-                                                : scheme.onSurface
-                                                    .withValues(alpha: 0.12),
+                                                : scheme.onSurface.withValues(
+                                                    alpha: 0.12,
+                                                  ),
                                             width: entry.isPrimary ? 2 : 1,
                                           ),
                                         ),
                                         child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(11),
-                                          child: Image.memory(entry.bytes,
-                                              fit: BoxFit.cover),
+                                          borderRadius: BorderRadius.circular(
+                                            11,
+                                          ),
+                                          child: Image.memory(
+                                            entry.bytes,
+                                            fit: BoxFit.cover,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1048,18 +1424,23 @@ Future<void> _save() async {
                                         left: 4,
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 5, vertical: 2),
+                                            horizontal: 5,
+                                            vertical: 2,
+                                          ),
                                           decoration: BoxDecoration(
                                             color: scheme.primary,
-                                            borderRadius:
-                                                BorderRadius.circular(6),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
                                           ),
                                           child: Text(
                                             'Primary',
-                                            style: AppThemes.poppins(context,
-                                                fontSize: 8,
-                                                fontWeight: FontWeight.w700,
-                                                color: scheme.onPrimary),
+                                            style: AppThemes.poppins(
+                                              context,
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.w700,
+                                              color: scheme.onPrimary,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -1075,9 +1456,10 @@ Future<void> _save() async {
                                             shape: BoxShape.circle,
                                           ),
                                           child: const Icon(
-                                              Icons.close_rounded,
-                                              size: 13,
-                                              color: Colors.white),
+                                            Icons.close_rounded,
+                                            size: 13,
+                                            color: Colors.white,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1089,10 +1471,12 @@ Future<void> _save() async {
                           const SizedBox(height: 6),
                           Text(
                             'Tap an image to set it as primary. Tap + to add more.',
-                            style: AppThemes.poppins(context,
-                                fontSize: 9,
-                                color: scheme.onSurface.withValues(alpha: 0.50),
-                                fontWeight: FontWeight.w500),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 9,
+                              color: scheme.onSurface.withValues(alpha: 0.50),
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ],
                       ],
@@ -1107,15 +1491,21 @@ Future<void> _save() async {
                         Row(
                           children: <Widget>[
                             Expanded(
-                                child: _sectionHeader(
-                                    'Variants', Icons.tune_rounded)),
+                              child: _sectionHeader(
+                                'Variants',
+                                Icons.tune_rounded,
+                              ),
+                            ),
                             TextButton.icon(
                               onPressed: _addVariant,
                               icon: const Icon(Icons.add_rounded, size: 16),
                               label: Text(
                                 'Add',
-                                style: AppThemes.poppins(context,
-                                    fontSize: 11, fontWeight: FontWeight.w700),
+                                style: AppThemes.poppins(
+                                  context,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
@@ -1125,10 +1515,12 @@ Future<void> _save() async {
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Text(
                               'No variants added. Tap "Add" if your product has sizes, colors, etc.',
-                              style: AppThemes.poppins(context,
-                                  fontSize: 11,
-                                  color: scheme.onSurface.withValues(alpha: 0.50),
-                                  fontWeight: FontWeight.w500),
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 11,
+                                color: scheme.onSurface.withValues(alpha: 0.50),
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           )
                         else
@@ -1141,7 +1533,8 @@ Future<void> _save() async {
                                 color: scheme.primary.withValues(alpha: 0.04),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                    color: scheme.primary.withValues(alpha: 0.12)),
+                                  color: scheme.primary.withValues(alpha: 0.12),
+                                ),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1150,16 +1543,20 @@ Future<void> _save() async {
                                     children: <Widget>[
                                       Text(
                                         'Variant ${i + 1}',
-                                        style: AppThemes.poppins(context,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700),
+                                        style: AppThemes.poppins(
+                                          context,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                       const Spacer(),
                                       GestureDetector(
                                         onTap: () => _removeVariant(i),
-                                        child: Icon(Icons.close_rounded,
-                                            size: 17,
-                                            color: Colors.red.shade400),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          size: 17,
+                                          color: Colors.red.shade400,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -1167,10 +1564,14 @@ Future<void> _save() async {
                                   TextFormField(
                                     initialValue: v.name,
                                     decoration: const InputDecoration(
-                                        labelText:
-                                            'Variant name (e.g. Red - Large)'),
-                                    onChanged: (String val) =>
-                                        setState(() => v.name = val),
+                                      labelText:
+                                          'Variant name (e.g. Red - Large)',
+                                    ),
+                                    onChanged: (String val) {
+                                      setState(() => v.name = val);
+                                      _userEditedDraft = true;
+                                      _scheduleDraftSave();
+                                    },
                                   ),
                                   const SizedBox(height: 8),
                                   Row(
@@ -1178,12 +1579,18 @@ Future<void> _save() async {
                                       Expanded(
                                         child: TextFormField(
                                           initialValue: v.price,
-                                          keyboardType: const TextInputType
-                                              .numberWithOptions(decimal: true),
+                                          keyboardType:
+                                              const TextInputType.numberWithOptions(
+                                                decimal: true,
+                                              ),
                                           decoration: const InputDecoration(
-                                              labelText: 'Price'),
-                                          onChanged: (String val) =>
-                                              v.price = val,
+                                            labelText: 'Price',
+                                          ),
+                                          onChanged: (String val) {
+                                            v.price = val;
+                                            _userEditedDraft = true;
+                                            _scheduleDraftSave();
+                                          },
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -1191,9 +1598,13 @@ Future<void> _save() async {
                                         child: TextFormField(
                                           initialValue: v.color,
                                           decoration: const InputDecoration(
-                                              labelText: 'Color'),
-                                          onChanged: (String val) =>
-                                              v.color = val,
+                                            labelText: 'Color',
+                                          ),
+                                          onChanged: (String val) {
+                                            v.color = val;
+                                            _userEditedDraft = true;
+                                            _scheduleDraftSave();
+                                          },
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -1201,7 +1612,8 @@ Future<void> _save() async {
                                         child: TextFormField(
                                           initialValue: v.size,
                                           decoration: const InputDecoration(
-                                              labelText: 'Size'),
+                                            labelText: 'Size',
+                                          ),
                                           onChanged: (String val) =>
                                               v.size = val,
                                         ),
@@ -1231,11 +1643,15 @@ Future<void> _save() async {
                                   }
                                 },
                           style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 14)),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
                           child: Text(
                             'Cancel',
-                            style: AppThemes.poppins(context,
-                                fontSize: 12, fontWeight: FontWeight.w600),
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -1245,8 +1661,8 @@ Future<void> _save() async {
                         child: ElevatedButton(
                           onPressed: _isSaving ? null : _save,
                           style: ElevatedButton.styleFrom(
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 14)),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
                           child: _isSaving
                               ? SizedBox(
                                   height: 18,
@@ -1257,11 +1673,15 @@ Future<void> _save() async {
                                   ),
                                 )
                               : Text(
-                                  widget.isEditing ? 'Save Changes' : 'Save Product',
-                                  style: AppThemes.poppins(context,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: scheme.onPrimary),
+                                  widget.isEditing
+                                      ? 'Save Changes'
+                                      : 'Save Product',
+                                  style: AppThemes.poppins(
+                                    context,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.onPrimary,
+                                  ),
                                 ),
                         ),
                       ),

@@ -5,6 +5,8 @@ import 'package:shop_manager/models/earnings.dart';
 import 'package:shop_manager/providers/earnings_providers.dart';
 import 'package:shop_manager/services/earnings_repository.dart';
 import 'package:shop_manager/theme/app_themes.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
+import 'package:shop_manager/widgets/refresh_error_listener.dart';
 
 class EarningsPayoutsPage extends ConsumerStatefulWidget {
   const EarningsPayoutsPage({
@@ -265,7 +267,7 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
               ),
               const SizedBox(height: 6),
               Text(
-                error.toString(),
+                safeUserMessage(error),
                 textAlign: TextAlign.center,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
@@ -342,7 +344,9 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
               border: inputBorder,
               enabledBorder: inputBorder,
               focusedBorder: inputBorder.copyWith(
-                borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.2)),
+                borderSide: BorderSide(
+                  color: scheme.primary.withValues(alpha: 0.2),
+                ),
               ),
             ),
           ),
@@ -477,7 +481,9 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
           child: Icon(
             icon,
             size: 18,
-            color: danger ? scheme.error : scheme.onSurface.withValues(alpha: 0.55),
+            color: danger
+                ? scheme.error
+                : scheme.onSurface.withValues(alpha: 0.55),
           ),
         ),
       ),
@@ -964,7 +970,7 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
 
   Widget _payoutsTab(
     BuildContext context,
-    EarningsDashboard dashboard,
+    EarningsDashboard? dashboard,
     PaginatedPayouts payouts,
   ) {
     return RefreshIndicator(
@@ -973,8 +979,10 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: <Widget>[
-          _balanceCard(context, dashboard),
-          const SizedBox(height: 16),
+          if (dashboard != null) ...<Widget>[
+            _balanceCard(context, dashboard),
+            const SizedBox(height: 16),
+          ],
           Text(
             'Payout History',
             style: AppThemes.poppins(
@@ -1136,6 +1144,18 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
     final AsyncValue<PaginatedPayouts> payoutsAsync = ref.watch(
       payoutsProvider,
     );
+    listenForRefreshFailure(
+      ref,
+      context,
+      earningsDashboardProvider,
+      () => ref.invalidate(earningsDashboardProvider),
+    );
+    listenForRefreshFailure(
+      ref,
+      context,
+      payoutsProvider,
+      () => ref.invalidate(payoutsProvider),
+    );
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -1156,26 +1176,26 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
               _buildTabBar(context, scheme),
               const SizedBox(height: 6),
               Expanded(
-                child: dashboardAsync.when(
-                  loading: _loadingView,
-                  error: (Object error, StackTrace stackTrace) =>
-                      _errorView(context, error),
-                  data: (EarningsDashboard dashboard) {
-                    return payoutsAsync.when(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: <Widget>[
+                    dashboardAsync.when(
                       loading: _loadingView,
                       error: (Object error, StackTrace stackTrace) =>
                           _errorView(context, error),
-                      data: (PaginatedPayouts payouts) {
-                        return TabBarView(
-                          controller: _tabController,
-                          children: <Widget>[
-                            _earningsTab(context, dashboard),
-                            _payoutsTab(context, dashboard, payouts),
-                          ],
-                        );
-                      },
-                    );
-                  },
+                      data: (EarningsDashboard dashboard) =>
+                          _earningsTab(context, dashboard),
+                      skipError: true,
+                    ),
+                    payoutsAsync.when(
+                      loading: _loadingView,
+                      error: (Object error, StackTrace stackTrace) =>
+                          _errorView(context, error),
+                      data: (PaginatedPayouts payouts) =>
+                          _payoutsTab(context, dashboardAsync.value, payouts),
+                      skipError: true,
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1251,7 +1271,7 @@ class _PayoutRequestSheetState extends State<_PayoutRequestSheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _errorText = e.toString();
+        _errorText = safeUserMessage(e);
       });
     }
   }
@@ -1328,7 +1348,9 @@ class _PayoutRequestSheetState extends State<_PayoutRequestSheet> {
                   ),
                 ),
                 filled: true,
-                fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                fillColor: scheme.surfaceContainerHighest.withValues(
+                  alpha: 0.3,
+                ),
                 labelText: 'Withdrawal amount (optional)',
                 labelStyle: const TextStyle(fontSize: 12),
                 prefixIcon: Icon(

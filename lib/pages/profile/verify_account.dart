@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shop_manager/services/auth_service.dart';
 import 'package:shop_manager/services/identity_verification_repository.dart';
 import 'package:shop_manager/theme/app_themes.dart';
+import 'package:shop_manager/core/errors/app_exception.dart';
 
 class VerifyAccountPage extends StatefulWidget {
   const VerifyAccountPage({super.key, required this.userEmail});
@@ -25,7 +26,8 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
   Timer? _resendTimer;
 
   // ── Identity step ──
-  bool get _isCustomer => (AuthSessionStore.user?.role.toUpperCase() ?? '') == 'CUSTOMER';
+  bool get _isCustomer =>
+      (AuthSessionStore.user?.role.toUpperCase() ?? '') == 'CUSTOMER';
   bool _loadingIdentity = false;
   IdentityVerificationStatus? _identityStatus;
   bool _consentGiven = false;
@@ -75,7 +77,7 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);
-      _showSnack(e.toString().replaceFirst('AuthFailure: ', ''));
+      _showSnack(safeUserMessage(e));
     }
   }
 
@@ -92,7 +94,9 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
 
   void _startPolling() {
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(const Duration(seconds: 4), (Timer timer) async {
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (
+      Timer timer,
+    ) async {
       try {
         final AuthUser user = await BackendAuthService().fetchMyProfile();
         if (!mounted) return;
@@ -111,7 +115,8 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
   Future<void> _loadIdentityStatus() async {
     setState(() => _loadingIdentity = true);
     try {
-      final IdentityVerificationStatus? status = await IdentityVerificationRepository().fetchMyStatus();
+      final IdentityVerificationStatus? status =
+          await IdentityVerificationRepository().fetchMyStatus();
       if (!mounted) return;
       setState(() {
         _identityStatus = status;
@@ -125,7 +130,10 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
   }
 
   Future<void> _pickImage(String slot) async {
-    final XFile? file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+    final XFile? file = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
     if (file == null) return;
     final Uint8List bytes = await file.readAsBytes();
     if (!mounted) return;
@@ -158,16 +166,17 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     }
     setState(() => _submitting = true);
     try {
-      final IdentityVerificationStatus status = await IdentityVerificationRepository().submit(
-        documentType: _docTypeCtrl.text.trim(),
-        documentNumber: _docNumberCtrl.text.trim(),
-        frontImageBytes: _frontBytes!,
-        frontImageName: _frontName ?? 'front.jpg',
-        backImageBytes: _backBytes,
-        backImageName: _backName,
-        selfieImageBytes: _selfieBytes!,
-        selfieImageName: _selfieName ?? 'selfie.jpg',
-      );
+      final IdentityVerificationStatus status =
+          await IdentityVerificationRepository().submit(
+            documentType: _docTypeCtrl.text.trim(),
+            documentNumber: _docNumberCtrl.text.trim(),
+            frontImageBytes: _frontBytes!,
+            frontImageName: _frontName ?? 'front.jpg',
+            backImageBytes: _backBytes,
+            backImageName: _backName,
+            selfieImageBytes: _selfieBytes!,
+            selfieImageName: _selfieName ?? 'selfie.jpg',
+          );
       if (!mounted) return;
       setState(() {
         _identityStatus = status;
@@ -176,7 +185,7 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      _showSnack(e.toString());
+      _showSnack(safeUserMessage(e));
     }
   }
 
@@ -200,8 +209,17 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Text('Delete your documents?', style: AppThemes.poppins(context, fontSize: 16, fontWeight: FontWeight.w700)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: Text(
+            'Delete your documents?',
+            style: AppThemes.poppins(
+              context,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           content: Text(
             'This permanently removes your uploaded ID photos and document details from our servers. You can submit again later if needed.',
             style: AppThemes.poppins(context, fontSize: 12),
@@ -209,13 +227,21 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text('Cancel', style: AppThemes.poppins(context, fontSize: 12)),
+              child: Text(
+                'Cancel',
+                style: AppThemes.poppins(context, fontSize: 12),
+              ),
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(
                 'Delete',
-                style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFFC62828)),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFC62828),
+                ),
               ),
             ),
           ],
@@ -246,7 +272,12 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
       SnackBar(
         content: Text(
           msg,
-          style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onInverseSurface),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.onInverseSurface,
+          ),
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -258,7 +289,9 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgTop = isDark ? const Color(0xFF172026) : const Color(0xFFEAF5EE);
+    final Color bgTop = isDark
+        ? const Color(0xFF172026)
+        : const Color(0xFFEAF5EE);
     final Color bgBottom = scheme.surface;
 
     return Scaffold(
@@ -285,10 +318,24 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text('Verify Account', style: AppThemes.poppins(context, fontSize: 20, fontWeight: FontWeight.w700)),
                           Text(
-                            _isCustomer ? 'Confirm your email address.' : 'Confirm your email and identity.',
-                            style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.55)),
+                            'Verify Account',
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            _isCustomer
+                                ? 'Confirm your email address.'
+                                : 'Confirm your email and identity.',
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: scheme.onSurface.withValues(alpha: 0.55),
+                            ),
                           ),
                         ],
                       ),
@@ -300,7 +347,10 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
               if (!_isCustomer)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: _StepBar(emailDone: _emailVerified, identityDone: _identityStatus?.isApproved ?? false),
+                  child: _StepBar(
+                    emailDone: _emailVerified,
+                    identityDone: _identityStatus?.isApproved ?? false,
+                  ),
                 ),
               const SizedBox(height: 16),
               Expanded(
@@ -314,10 +364,16 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
                         height: 72,
                         margin: const EdgeInsets.only(bottom: 20),
                         decoration: BoxDecoration(
-                          color: _headerIconColor(scheme).withValues(alpha: 0.10),
+                          color: _headerIconColor(
+                            scheme,
+                          ).withValues(alpha: 0.10),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(_headerIcon(), color: _headerIconColor(scheme), size: 34),
+                        child: Icon(
+                          _headerIcon(),
+                          color: _headerIconColor(scheme),
+                          size: 34,
+                        ),
                       ),
                     ),
                     _Card(child: _buildBody(context, scheme)),
@@ -336,23 +392,34 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     if (_isCustomer) return Icons.verified_rounded;
     if (_identityStatus?.isApproved ?? false) return Icons.verified_rounded;
     if (_identityStatus?.isPending ?? false) return Icons.hourglass_top_rounded;
-    if (_identityStatus?.isRejected ?? false) return Icons.error_outline_rounded;
+    if (_identityStatus?.isRejected ?? false) {
+      return Icons.error_outline_rounded;
+    }
     return Icons.badge_outlined;
   }
 
   Color _headerIconColor(ColorScheme scheme) {
     if (!_emailVerified) return scheme.primary;
-    if (_isCustomer || (_identityStatus?.isApproved ?? false)) return const Color(0xFF1B8F4D);
+    if (_isCustomer || (_identityStatus?.isApproved ?? false)) {
+      return const Color(0xFF1B8F4D);
+    }
     if (_identityStatus?.isRejected ?? false) return const Color(0xFFC62828);
     return scheme.primary;
   }
 
   Widget _buildBody(BuildContext context, ColorScheme scheme) {
     if (!_emailVerified) {
-      return _emailSent ? _buildEmailWaitingState(context, scheme) : _buildEmailInitialState(context, scheme);
+      return _emailSent
+          ? _buildEmailWaitingState(context, scheme)
+          : _buildEmailInitialState(context, scheme);
     }
     if (_isCustomer) {
-      return _buildDoneState(context, scheme, title: 'Email verified', message: 'Your account is verified. You\'re all set.');
+      return _buildDoneState(
+        context,
+        scheme,
+        title: 'Email verified',
+        message: 'Your account is verified. You\'re all set.',
+      );
     }
     if (_loadingIdentity) {
       return const Padding(
@@ -361,10 +428,17 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
       );
     }
     if (_identityStatus == null) {
-      return _consentGiven ? _buildIdentityForm(context, scheme) : _buildConsentState(context, scheme);
+      return _consentGiven
+          ? _buildIdentityForm(context, scheme)
+          : _buildConsentState(context, scheme);
     }
     if (_identityStatus!.isApproved) {
-      return _buildDoneState(context, scheme, title: 'Identity verified', message: 'Your identity has been approved. You\'re fully verified.');
+      return _buildDoneState(
+        context,
+        scheme,
+        title: 'Identity verified',
+        message: 'Your identity has been approved. You\'re fully verified.',
+      );
     }
     if (_identityStatus!.isPending) {
       return _buildPendingState(context, scheme);
@@ -377,11 +451,23 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Verify your email', style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
+        Text(
+          'Verify your email',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 6),
         Text(
           'We\'ll send a verification link to ${widget.userEmail}',
-          style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.60), fontWeight: FontWeight.w500),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            color: scheme.onSurface.withValues(alpha: 0.60),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         const SizedBox(height: 20),
         SizedBox(
@@ -390,11 +476,28 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
             onPressed: _sending ? null : _sendVerificationEmail,
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: _sending
-                ? SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onPrimary))
-                : Text('Send verification email', style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onPrimary)),
+                ? SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: scheme.onPrimary,
+                    ),
+                  )
+                : Text(
+                    'Send verification email',
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onPrimary,
+                    ),
+                  ),
           ),
         ),
       ],
@@ -405,28 +508,70 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Check your inbox', style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
+        Text(
+          'Check your inbox',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 6),
         Text(
           'We sent a link to ${widget.userEmail}. Open it to verify — this screen will update automatically.',
-          style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.60), fontWeight: FontWeight.w500),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            color: scheme.onSurface.withValues(alpha: 0.60),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         const SizedBox(height: 20),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary)),
+            SizedBox(
+              height: 16,
+              width: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: scheme.primary,
+              ),
+            ),
             const SizedBox(width: 10),
-            Text('Waiting for verification…', style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurface.withValues(alpha: 0.60))),
+            Text(
+              'Waiting for verification…',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface.withValues(alpha: 0.60),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 16),
         Center(
           child: _resendSeconds > 0
-              ? Text('Resend in ${_resendSeconds}s', style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.50)))
+              ? Text(
+                  'Resend in ${_resendSeconds}s',
+                  style: AppThemes.poppins(
+                    context,
+                    fontSize: 11,
+                    color: scheme.onSurface.withValues(alpha: 0.50),
+                  ),
+                )
               : GestureDetector(
                   onTap: _sendVerificationEmail,
-                  child: Text('Resend email', style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w700, color: scheme.primary)),
+                  child: Text(
+                    'Resend email',
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.primary,
+                    ),
+                  ),
                 ),
         ),
       ],
@@ -438,20 +583,46 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Before you continue', style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
+        Text(
+          'Before you continue',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 6),
         Text(
           'To verify your identity, we collect and store the following:',
-          style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.60), fontWeight: FontWeight.w500),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            color: scheme.onSurface.withValues(alpha: 0.60),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         const SizedBox(height: 12),
-        _ConsentPoint(icon: Icons.badge_outlined, text: 'Your document type and number'),
-        _ConsentPoint(icon: Icons.credit_card_rounded, text: 'Photos of the front (and back, if applicable) of your ID'),
-        _ConsentPoint(icon: Icons.face_outlined, text: 'A selfie photo, used to confirm the ID belongs to you'),
+        _ConsentPoint(
+          icon: Icons.badge_outlined,
+          text: 'Your document type and number',
+        ),
+        _ConsentPoint(
+          icon: Icons.credit_card_rounded,
+          text: 'Photos of the front (and back, if applicable) of your ID',
+        ),
+        _ConsentPoint(
+          icon: Icons.face_outlined,
+          text: 'A selfie photo, used to confirm the ID belongs to you',
+        ),
         const SizedBox(height: 12),
         Text(
           'This data is used only to verify your identity as a seller on this platform, and is kept only as long as needed for that purpose. You can request deletion of this data at any time from this screen.',
-          style: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.55), fontWeight: FontWeight.w500),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 11,
+            color: scheme.onSurface.withValues(alpha: 0.55),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         const SizedBox(height: 16),
         Row(
@@ -461,7 +632,8 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
               scale: 0.9,
               child: Checkbox(
                 value: _consentGiven,
-                onChanged: (bool? v) => setState(() => _consentGiven = v ?? false),
+                onChanged: (bool? v) =>
+                    setState(() => _consentGiven = v ?? false),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
@@ -472,7 +644,11 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
                   onTap: () => setState(() => _consentGiven = !_consentGiven),
                   child: Text(
                     'I understand and agree to share this information for identity verification.',
-                    style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w600),
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -486,9 +662,19 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
             onPressed: _consentGiven ? () => setState(() {}) : null,
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: Text('Continue', style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onPrimary)),
+            child: Text(
+              'Continue',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: scheme.onPrimary,
+              ),
+            ),
           ),
         ),
       ],
@@ -500,18 +686,45 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Identity document', style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
+        Text(
+          'Identity document',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 6),
         Text(
           'Upload any government-issued ID. We accept national IDs, passports, driver\'s licences, and more.',
-          style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.60), fontWeight: FontWeight.w500),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            color: scheme.onSurface.withValues(alpha: 0.60),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         const SizedBox(height: 16),
-        _SimpleField(controller: _docTypeCtrl, label: 'Document type', hint: 'e.g. National ID, Passport, Driver\'s Licence'),
+        _SimpleField(
+          controller: _docTypeCtrl,
+          label: 'Document type',
+          hint: 'e.g. National ID, Passport, Driver\'s Licence',
+        ),
         const SizedBox(height: 4),
-        _SimpleField(controller: _docNumberCtrl, label: 'Document number', hint: 'e.g. ID123456789'),
+        _SimpleField(
+          controller: _docNumberCtrl,
+          label: 'Document number',
+          hint: 'e.g. ID123456789',
+        ),
         const SizedBox(height: 16),
-        Text('Upload photos', style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700)),
+        Text(
+          'Upload photos',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 12),
         _UploadSlot(
           label: 'Front of ID',
@@ -546,11 +759,28 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
             onPressed: _submitting ? null : _submitIdentity,
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: _submitting
-                ? SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onPrimary))
-                : Text('Submit for review', style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onPrimary)),
+                ? SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: scheme.onPrimary,
+                    ),
+                  )
+                : Text(
+                    'Submit for review',
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onPrimary,
+                    ),
+                  ),
           ),
         ),
       ],
@@ -561,19 +791,40 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Submitted for review', style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700)),
+        Text(
+          'Submitted for review',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 6),
         Text(
           'Your documents are under review. This usually takes 1–2 business days. We\'ll notify you once your account is verified.',
-          style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.60), fontWeight: FontWeight.w500),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            color: scheme.onSurface.withValues(alpha: 0.60),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         const SizedBox(height: 20),
         SizedBox(
           width: double.infinity,
           child: OutlinedButton(
             onPressed: _loadIdentityStatus,
-            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-            child: Text('Refresh status', style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: Text(
+              'Refresh status',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 10),
@@ -586,13 +837,26 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Submission rejected', style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFFC62828))),
+        Text(
+          'Submission rejected',
+          style: AppThemes.poppins(
+            context,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFFC62828),
+          ),
+        ),
         const SizedBox(height: 6),
         Text(
           _identityStatus!.reviewNotes.isNotEmpty
               ? _identityStatus!.reviewNotes
               : 'Your submission didn\'t pass review. Please try again with clearer photos.',
-          style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.60), fontWeight: FontWeight.w500),
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            color: scheme.onSurface.withValues(alpha: 0.60),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         const SizedBox(height: 20),
         SizedBox(
@@ -601,9 +865,19 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
             onPressed: _resetForResubmit,
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: Text('Resubmit documents', style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onPrimary)),
+            child: Text(
+              'Resubmit documents',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: scheme.onPrimary,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 10),
@@ -612,14 +886,35 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     );
   }
 
-  Widget _buildDoneState(BuildContext context, ColorScheme scheme, {required String title, required String message}) {
+  Widget _buildDoneState(
+    BuildContext context,
+    ColorScheme scheme, {
+    required String title,
+    required String message,
+  }) {
     final bool showDelete = !_isCustomer && _identityStatus != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(title, style: AppThemes.poppins(context, fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF1B8F4D))),
+        Text(
+          title,
+          style: AppThemes.poppins(
+            context,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF1B8F4D),
+          ),
+        ),
         const SizedBox(height: 6),
-        Text(message, style: AppThemes.poppins(context, fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.60), fontWeight: FontWeight.w500)),
+        Text(
+          message,
+          style: AppThemes.poppins(
+            context,
+            fontSize: 12,
+            color: scheme.onSurface.withValues(alpha: 0.60),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
         const SizedBox(height: 20),
         SizedBox(
           width: double.infinity,
@@ -627,9 +922,19 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
             onPressed: () => Navigator.of(context).pop(),
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: Text('Back to profile', style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onPrimary)),
+            child: Text(
+              'Back to profile',
+              style: AppThemes.poppins(
+                context,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: scheme.onPrimary,
+              ),
+            ),
           ),
         ),
         if (showDelete) ...<Widget>[
@@ -643,12 +948,24 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
   Widget _buildDeleteDataLink(BuildContext context, ColorScheme scheme) {
     return Center(
       child: _deleting
-          ? SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onSurface.withValues(alpha: 0.4)))
+          ? SizedBox(
+              height: 16,
+              width: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: scheme.onSurface.withValues(alpha: 0.4),
+              ),
+            )
           : GestureDetector(
               onTap: _confirmDeleteData,
               child: Text(
                 'Delete my documents',
-                style: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFFC62828)),
+                style: AppThemes.poppins(
+                  context,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFC62828),
+                ),
               ),
             ),
     );
@@ -674,7 +991,15 @@ class _ConsentPoint extends StatelessWidget {
           Icon(icon, size: 16, color: scheme.primary),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text, style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.72))),
+            child: Text(
+              text,
+              style: AppThemes.poppins(
+                context,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: scheme.onSurface.withValues(alpha: 0.72),
+              ),
+            ),
           ),
         ],
       ),
@@ -699,17 +1024,29 @@ class _StepBar extends StatelessWidget {
         Expanded(
           child: Container(
             height: 2,
-            color: emailDone ? scheme.primary : scheme.onSurface.withValues(alpha: 0.12),
+            color: emailDone
+                ? scheme.primary
+                : scheme.onSurface.withValues(alpha: 0.12),
           ),
         ),
-        _StepDot(index: 1, label: 'Identity', done: identityDone, active: emailDone && !identityDone),
+        _StepDot(
+          index: 1,
+          label: 'Identity',
+          done: identityDone,
+          active: emailDone && !identityDone,
+        ),
       ],
     );
   }
 }
 
 class _StepDot extends StatelessWidget {
-  const _StepDot({required this.index, required this.label, required this.done, required this.active});
+  const _StepDot({
+    required this.index,
+    required this.label,
+    required this.done,
+    required this.active,
+  });
   final int index;
   final String label;
   final bool done;
@@ -718,8 +1055,12 @@ class _StepDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color bg = done || active ? scheme.primary : scheme.onSurface.withValues(alpha: 0.12);
-    final Color fg = done || active ? scheme.onPrimary : scheme.onSurface.withValues(alpha: 0.40);
+    final Color bg = done || active
+        ? scheme.primary
+        : scheme.onSurface.withValues(alpha: 0.12);
+    final Color fg = done || active
+        ? scheme.onPrimary
+        : scheme.onSurface.withValues(alpha: 0.40);
 
     return Column(
       children: <Widget>[
@@ -731,7 +1072,15 @@ class _StepDot extends StatelessWidget {
           child: Center(
             child: done
                 ? Icon(Icons.check_rounded, color: fg, size: 17)
-                : Text('${index + 1}', style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
+                : Text(
+                    '${index + 1}',
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
+                    ),
+                  ),
           ),
         ),
         const SizedBox(height: 4),
@@ -741,7 +1090,9 @@ class _StepDot extends StatelessWidget {
             context,
             fontSize: 9,
             fontWeight: active || done ? FontWeight.w700 : FontWeight.w500,
-            color: active || done ? scheme.primary : scheme.onSurface.withValues(alpha: 0.42),
+            color: active || done
+                ? scheme.primary
+                : scheme.onSurface.withValues(alpha: 0.42),
           ),
         ),
       ],
@@ -777,10 +1128,14 @@ class _UploadSlot extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: uploaded ? const Color(0xFF1B8F4D).withValues(alpha: 0.06) : scheme.primary.withValues(alpha: 0.04),
+          color: uploaded
+              ? const Color(0xFF1B8F4D).withValues(alpha: 0.06)
+              : scheme.primary.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: uploaded ? const Color(0xFF1B8F4D).withValues(alpha: 0.30) : scheme.onSurface.withValues(alpha: 0.12),
+            color: uploaded
+                ? const Color(0xFF1B8F4D).withValues(alpha: 0.30)
+                : scheme.onSurface.withValues(alpha: 0.12),
             width: uploaded ? 1.2 : 0.8,
           ),
         ),
@@ -790,10 +1145,16 @@ class _UploadSlot extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: uploaded ? const Color(0xFF1B8F4D).withValues(alpha: 0.10) : scheme.primary.withValues(alpha: 0.08),
+                color: uploaded
+                    ? const Color(0xFF1B8F4D).withValues(alpha: 0.10)
+                    : scheme.primary.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(uploaded ? Icons.check_circle_rounded : icon, color: uploaded ? const Color(0xFF1B8F4D) : scheme.primary, size: 22),
+              child: Icon(
+                uploaded ? Icons.check_circle_rounded : icon,
+                color: uploaded ? const Color(0xFF1B8F4D) : scheme.primary,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -807,18 +1168,35 @@ class _UploadSlot extends StatelessWidget {
                           label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppThemes.poppins(context, fontSize: 12, fontWeight: FontWeight.w700),
+                          style: AppThemes.poppins(
+                            context,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
                       if (required)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFC62828).withValues(alpha: 0.10),
+                            color: const Color(
+                              0xFFC62828,
+                            ).withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(99),
                           ),
-                          child: Text('Required', style: AppThemes.poppins(context, fontSize: 8, fontWeight: FontWeight.w700, color: const Color(0xFFC62828))),
+                          child: Text(
+                            'Required',
+                            style: AppThemes.poppins(
+                              context,
+                              fontSize: 8,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFFC62828),
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -829,7 +1207,9 @@ class _UploadSlot extends StatelessWidget {
                       context,
                       fontSize: 10,
                       fontWeight: FontWeight.w500,
-                      color: uploaded ? const Color(0xFF1B8F4D) : scheme.onSurface.withValues(alpha: 0.50),
+                      color: uploaded
+                          ? const Color(0xFF1B8F4D)
+                          : scheme.onSurface.withValues(alpha: 0.50),
                     ),
                   ),
                 ],
@@ -838,7 +1218,9 @@ class _UploadSlot extends StatelessWidget {
             Icon(
               uploaded ? Icons.edit_outlined : Icons.upload_rounded,
               size: 18,
-              color: uploaded ? const Color(0xFF1B8F4D) : scheme.onSurface.withValues(alpha: 0.40),
+              color: uploaded
+                  ? const Color(0xFF1B8F4D)
+                  : scheme.onSurface.withValues(alpha: 0.40),
             ),
           ],
         ),
@@ -848,7 +1230,11 @@ class _UploadSlot extends StatelessWidget {
 }
 
 class _SimpleField extends StatelessWidget {
-  const _SimpleField({required this.controller, required this.label, this.hint});
+  const _SimpleField({
+    required this.controller,
+    required this.label,
+    this.hint,
+  });
   final TextEditingController controller;
   final String label;
   final String? hint;
@@ -859,18 +1245,52 @@ class _SimpleField extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return TextField(
       controller: controller,
-      style: AppThemes.poppins(context, fontSize: 13, fontWeight: FontWeight.w600),
+      style: AppThemes.poppins(
+        context,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        hintStyle: AppThemes.poppins(context, fontSize: 11, color: scheme.onSurface.withValues(alpha: 0.35)),
-        labelStyle: AppThemes.poppins(context, fontSize: 11, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: isDark ? 0.78 : 0.64)),
+        hintStyle: AppThemes.poppins(
+          context,
+          fontSize: 11,
+          color: scheme.onSurface.withValues(alpha: 0.35),
+        ),
+        labelStyle: AppThemes.poppins(
+          context,
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: scheme.onSurface.withValues(alpha: isDark ? 0.78 : 0.64),
+        ),
         filled: true,
         fillColor: scheme.onPrimary.withValues(alpha: 0.03),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14), width: 0.7)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.40), width: 1)),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: scheme.onSurface.withValues(alpha: 0.14),
+            width: 0.7,
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: scheme.onSurface.withValues(alpha: 0.14),
+            width: 0.7,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: scheme.primary.withValues(alpha: 0.40),
+            width: 1,
+          ),
+        ),
       ),
     );
   }
@@ -891,7 +1311,11 @@ class _Card extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: scheme.onSurface.withValues(alpha: 0.08)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: Colors.black.withValues(alpha: 0.045), blurRadius: 14, offset: const Offset(0, 7)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 7),
+          ),
         ],
       ),
       child: child,
@@ -910,12 +1334,19 @@ class _BackButton extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.onPrimary.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.12), width: 0.6),
+        border: Border.all(
+          color: scheme.onSurface.withValues(alpha: 0.12),
+          width: 0.6,
+        ),
       ),
       child: IconButton(
         tooltip: 'Back',
         onPressed: onTap,
-        icon: Icon(Icons.arrow_back_ios_new_rounded, color: scheme.primary, size: 18),
+        icon: Icon(
+          Icons.arrow_back_ios_new_rounded,
+          color: scheme.primary,
+          size: 18,
+        ),
       ),
     );
   }
