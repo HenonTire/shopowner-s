@@ -13,6 +13,7 @@ import 'package:shop_manager/services/auth_service.dart';
 import 'package:shop_manager/services/app_diagnostics.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/widgets/shop_owner_dashboard_drawer.dart';
+import 'package:shop_manager/widgets/retained_future_builder.dart';
 import 'package:shop_manager/services/address_repository.dart';
 import 'package:shop_manager/services/delivery_repository.dart';
 import 'package:shop_manager/core/errors/app_exception.dart';
@@ -36,6 +37,7 @@ class ProfilePage extends ConsumerStatefulWidget {
 class _ProfilePageState extends ConsumerState<ProfilePage> {
   Future<Shop>? _shopFuture;
   Future<DeliverySettings>? _deliveryFuture;
+  Future<PaymentMethods>? _paymentFuture;
   final List<String> _languages = <String>['English'];
   final List<String> _currencies = <String>['ETB'];
   String _language = 'English';
@@ -44,6 +46,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   // Saving states for inline sections
   bool _savingPreferences = false;
+  bool _profileRefreshFailed = false;
 
   AuthUser? get _user => AuthSessionStore.user;
   bool get _isSeller => (_user?.role.toLowerCase() ?? 'shop').contains('shop');
@@ -65,6 +68,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     _loadProfile();
     _loadAddresses();
     _loadDelivery();
+    _loadPayment();
     _loadNotifications();
   }
 
@@ -74,6 +78,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     });
   }
 
+  void _loadPayment() {
+    setState(() {
+      _paymentFuture = PaymentRepository().fetchMyPaymentMethods();
+    });
+  }
+
+  Widget _retryRow(VoidCallback retry) => TextButton.icon(
+    onPressed: retry,
+    icon: const Icon(Icons.refresh_rounded),
+    label: const Text('Could not load. Retry'),
+  );
+
   Future<NotificationSettings>? _notificationFuture;
   void _loadNotifications() {
     setState(() {
@@ -82,15 +98,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     });
   }
 
-  void _loadProfile() {
-    BackendAuthService()
-        .fetchMyProfile()
-        .then((_) {
-          if (mounted) setState(() {});
-        })
-        .catchError((Object error) {
-          AppDiagnostics.apiFailure('profile fetch', error.runtimeType);
-        });
+  Future<void> _loadProfile() async {
+    try {
+      await BackendAuthService().fetchMyProfile();
+      if (mounted) setState(() => _profileRefreshFailed = false);
+    } catch (error) {
+      AppDiagnostics.apiFailure('profile fetch', error.runtimeType);
+      if (mounted) setState(() => _profileRefreshFailed = true);
+    }
   }
 
   Future<AddressPair>? _addressFuture;
@@ -111,10 +126,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     _loadAddresses();
     _loadDelivery();
     _loadNotifications();
-    try {
-      await BackendAuthService().fetchMyProfile();
-    } catch (error) {
-      _showSnack(safeUserMessage(error));
+    await _loadProfile();
+    if (_profileRefreshFailed && mounted) {
+      _showSnack('Could not refresh your profile. Retry from this section.');
     }
     if (mounted) setState(() {});
   }
@@ -333,26 +347,35 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     const SizedBox(height: 14),
 
                     // ── Hero: renders instantly from AuthUser, fills in shop name/logo/banner once shop loads ──
-                    FutureBuilder<Shop>(
+                    RetainedFutureBuilder<Shop>(
                       future: _isSeller ? _shopFuture : null,
                       builder:
-                          (BuildContext context, AsyncSnapshot<Shop> snapshot) {
+                          (
+                            BuildContext context,
+                            AsyncSnapshot<Shop> snapshot,
+                            bool refreshFailed,
+                          ) {
                             final Shop? shop = snapshot.data;
                             final String heroName =
                                 (shop != null && shop.name.trim().isNotEmpty)
                                 ? shop.name
                                 : _shopName;
-                            return _ProfileHero(
-                              name: heroName,
-                              email: _email,
-                              phone: _phone,
-                              username: _username,
-                              statusLabel: _shopOpen
-                                  ? 'Seller account'
-                                  : 'Shop closed',
-                              logoUrl: shop?.themeSettings.logo,
-                              bannerUrl: shop?.themeSettings.bannerImage,
-                              onEdit: () => _navigateToEditShop(shop),
+                            return Column(
+                              children: <Widget>[
+                                _ProfileHero(
+                                  name: heroName,
+                                  email: _email,
+                                  phone: _phone,
+                                  username: _username,
+                                  statusLabel: _shopOpen
+                                      ? 'Seller account'
+                                      : 'Shop closed',
+                                  logoUrl: shop?.themeSettings.logo,
+                                  bannerUrl: shop?.themeSettings.bannerImage,
+                                  onEdit: () => _navigateToEditShop(shop),
+                                ),
+                                if (refreshFailed) _retryRow(_loadShop),
+                              ],
                             );
                           },
                     ),
@@ -388,20 +411,23 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                           label: 'Username',
                           value: _username,
                         ),
+                        if (_profileRefreshFailed) _retryRow(_loadProfile),
                       ],
                     ),
 
                     // ── Address ──
-                    FutureBuilder<AddressPair>(
+                    RetainedFutureBuilder<AddressPair>(
                       future: _addressFuture,
                       builder:
                           (
                             BuildContext context,
                             AsyncSnapshot<AddressPair> snapshot,
+                            bool refreshFailed,
                           ) {
                             final bool isLoading =
                                 snapshot.connectionState ==
-                                ConnectionState.waiting;
+                                    ConnectionState.waiting &&
+                                !snapshot.hasData;
                             final AddressPair? pair = snapshot.data;
                             final String? shipping = pair?.shipping;
                             final String? billing = pair?.billing;
@@ -414,6 +440,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                 onTap: () => _navigateEdit('address'),
                               ),
                               children: <Widget>[
+                                if (refreshFailed) _retryRow(_loadAddresses),
                                 if (isLoading)
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 8),
@@ -421,6 +448,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                       minHeight: 3,
                                     ),
                                   )
+                                else if (snapshot.hasError && !snapshot.hasData)
+                                  _retryRow(_loadAddresses)
                                 else ...<Widget>[
                                   if (shipping != null && shipping.isNotEmpty)
                                     _AddressTile(
@@ -428,8 +457,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                       address: shipping,
                                       badge: 'Default',
                                       onEdit: () => _navigateEdit('address'),
-                                      onDelete: () =>
-                                          _deleteAddress('shipping', 'Shipping address'),
+                                      onDelete: () => _deleteAddress(
+                                        'shipping',
+                                        'Shipping address',
+                                      ),
                                     )
                                   else
                                     _EmptyAddressRow(
@@ -443,8 +474,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                       address: billing,
                                       badge: 'Billing',
                                       onEdit: () => _navigateEdit('address'),
-                                      onDelete: () =>
-                                          _deleteAddress('billing', 'Billing address'),
+                                      onDelete: () => _deleteAddress(
+                                        'billing',
+                                        'Billing address',
+                                      ),
                                     )
                                   else
                                     _EmptyAddressRow(
@@ -458,16 +491,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     ),
 
                     // ── Payment ──
-                    FutureBuilder<PaymentMethods>(
-                      future: PaymentRepository().fetchMyPaymentMethods(),
+                    RetainedFutureBuilder<PaymentMethods>(
+                      future: _paymentFuture,
                       builder:
                           (
                             BuildContext context,
                             AsyncSnapshot<PaymentMethods> snapshot,
+                            bool refreshFailed,
                           ) {
                             final bool isLoading =
                                 snapshot.connectionState ==
-                                ConnectionState.waiting;
+                                    ConnectionState.waiting &&
+                                !snapshot.hasData;
                             final PaymentMethods? methods = snapshot.data;
 
                             return _SectionCard(
@@ -478,6 +513,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                 onTap: () => _navigateEdit('payment'),
                               ),
                               children: <Widget>[
+                                if (refreshFailed) _retryRow(_loadPayment),
                                 if (isLoading)
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 8),
@@ -485,6 +521,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                       minHeight: 3,
                                     ),
                                   )
+                                else if (snapshot.hasError && !snapshot.hasData)
+                                  _retryRow(_loadPayment)
                                 else ...<Widget>[
                                   if (methods?.telebirr != null)
                                     Row(
@@ -562,16 +600,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     ),
 
                     // ── Delivery & Shipping (inline save) ──
-                    FutureBuilder<DeliverySettings>(
+                    RetainedFutureBuilder<DeliverySettings>(
                       future: _deliveryFuture,
                       builder:
                           (
                             BuildContext context,
                             AsyncSnapshot<DeliverySettings> snapshot,
+                            bool refreshFailed,
                           ) {
                             final bool isLoading =
                                 snapshot.connectionState ==
-                                ConnectionState.waiting;
+                                    ConnectionState.waiting &&
+                                !snapshot.hasData;
                             final DeliverySettings? settings = snapshot.data;
 
                             return _SectionCard(
@@ -582,6 +622,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                 onTap: () => _navigateEdit('delivery'),
                               ),
                               children: <Widget>[
+                                if (refreshFailed) _retryRow(_loadDelivery),
                                 if (isLoading)
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 8),
@@ -589,6 +630,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                       minHeight: 3,
                                     ),
                                   )
+                                else if (snapshot.hasError && !snapshot.hasData)
+                                  _retryRow(_loadDelivery)
                                 else if (settings != null) ...<Widget>[
                                   _InfoRow(
                                     icon: Icons.map_outlined,
@@ -622,16 +665,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     ),
 
                     // ── Notifications ──
-                    FutureBuilder<NotificationSettings>(
+                    RetainedFutureBuilder<NotificationSettings>(
                       future: _notificationFuture,
                       builder:
                           (
                             BuildContext context,
                             AsyncSnapshot<NotificationSettings> snapshot,
+                            bool refreshFailed,
                           ) {
                             final bool isLoading =
                                 snapshot.connectionState ==
-                                ConnectionState.waiting;
+                                    ConnectionState.waiting &&
+                                !snapshot.hasData;
                             final NotificationSettings? settings =
                                 snapshot.data;
 
@@ -643,6 +688,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                 onTap: () => _navigateEdit('notifications'),
                               ),
                               children: <Widget>[
+                                if (refreshFailed)
+                                  _retryRow(_loadNotifications),
                                 if (isLoading)
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 8),
@@ -650,6 +697,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                       minHeight: 3,
                                     ),
                                   )
+                                else if (snapshot.hasError && !snapshot.hasData)
+                                  _retryRow(_loadNotifications)
                                 else if (settings != null) ...<Widget>[
                                   _InfoRow(
                                     icon: Icons.notifications_active_outlined,

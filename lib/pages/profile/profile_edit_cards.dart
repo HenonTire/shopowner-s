@@ -2,6 +2,60 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/core/errors/app_exception.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
+import 'dart:async';
+
+Map<String, String> _mappedFieldErrors(
+  Object error,
+  Map<String, List<String>> aliases,
+) {
+  if (error is! AppException) return <String, String>{};
+  final Map<String, String> mapped = <String, String>{};
+  for (final MapEntry<String, String> entry in error.fieldErrors.entries) {
+    final String normalized = entry.key.toLowerCase().replaceAll('-', '_');
+    for (final MapEntry<String, List<String>> field in aliases.entries) {
+      if (field.value.contains(normalized)) {
+        mapped[field.key] = entry.value;
+        break;
+      }
+    }
+  }
+  return mapped;
+}
+
+void _focusFirstError(
+  Map<String, String> errors,
+  Map<String, FocusNode> nodes,
+) {
+  for (final String field in errors.keys) {
+    final FocusNode? node = nodes[field];
+    if (node != null) {
+      node.requestFocus();
+      return;
+    }
+  }
+}
+
+void _showSaveFailure(BuildContext context, Object error) {
+  final ColorScheme scheme = Theme.of(context).colorScheme;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        safeUserMessage(error),
+        style: AppThemes.poppins(
+          context,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: scheme.onError,
+        ),
+      ),
+      backgroundColor: scheme.error,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  );
+}
 
 // ─────────────────────────────────────────────
 // ENTRY POINT — drop any of these cards into
@@ -39,6 +93,19 @@ class PersonalInfoEditCard extends StatefulWidget {
 
 class _PersonalInfoEditCardState extends State<PersonalInfoEditCard> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final Map<String, FocusNode> _focus = <String, FocusNode>{
+    'name': FocusNode(),
+    'email': FocusNode(),
+    'phone': FocusNode(),
+    'username': FocusNode(),
+  };
+  Map<String, String> _fieldErrors = <String, String>{};
+
+  void _clearError(String field) {
+    if (!_fieldErrors.containsKey(field)) return;
+    setState(() => _fieldErrors.remove(field));
+  }
+
   late final TextEditingController _nameCtrl;
   late final TextEditingController _emailCtrl;
   late final TextEditingController _phoneCtrl;
@@ -60,10 +127,14 @@ class _PersonalInfoEditCardState extends State<PersonalInfoEditCard> {
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
     _usernameCtrl.dispose();
+    for (final FocusNode node in _focus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (_saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
@@ -75,25 +146,18 @@ class _PersonalInfoEditCardState extends State<PersonalInfoEditCard> {
       );
     } catch (e) {
       if (mounted) {
-        final ColorScheme scheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              safeUserMessage(e),
-              style: AppThemes.poppins(
-                context,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: scheme.onError,
-              ),
-            ),
-            backgroundColor: scheme.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        );
+        final Map<String, String> mapped = _mappedFieldErrors(e, const {
+          'name': ['name', 'first_name', 'last_name'],
+          'email': ['email'],
+          'phone': ['phone', 'phone_number'],
+          'username': ['username'],
+        });
+        if (mapped.isNotEmpty) {
+          setState(() => _fieldErrors = mapped);
+          _focusFirstError(mapped, _focus);
+        } else {
+          _showSaveFailure(context, e);
+        }
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -115,6 +179,9 @@ class _PersonalInfoEditCardState extends State<PersonalInfoEditCard> {
               controller: _nameCtrl,
               label: 'Full name',
               icon: Icons.badge_outlined,
+              focusNode: _focus['name'],
+              errorText: _fieldErrors['name'],
+              onChanged: (_) => _clearError('name'),
               validator: _requiredValidator('Full name'),
             ),
             _Field(
@@ -122,6 +189,9 @@ class _PersonalInfoEditCardState extends State<PersonalInfoEditCard> {
               label: 'Email address',
               icon: Icons.mail_outline_rounded,
               keyboardType: TextInputType.emailAddress,
+              focusNode: _focus['email'],
+              errorText: _fieldErrors['email'],
+              onChanged: (_) => _clearError('email'),
               validator: (String? v) {
                 if (v == null || v.trim().isEmpty) return 'Email is required';
                 if (!v.contains('@')) return 'Enter a valid email';
@@ -133,6 +203,9 @@ class _PersonalInfoEditCardState extends State<PersonalInfoEditCard> {
               label: 'Phone number',
               icon: Icons.phone_outlined,
               keyboardType: TextInputType.phone,
+              focusNode: _focus['phone'],
+              errorText: _fieldErrors['phone'],
+              onChanged: (_) => _clearError('phone'),
               inputFormatters: <TextInputFormatter>[
                 FilteringTextInputFormatter.allow(RegExp(r'[+\d\s]')),
               ],
@@ -142,6 +215,9 @@ class _PersonalInfoEditCardState extends State<PersonalInfoEditCard> {
               controller: _usernameCtrl,
               label: 'Username',
               icon: Icons.alternate_email_rounded,
+              focusNode: _focus['username'],
+              errorText: _fieldErrors['username'],
+              onChanged: (_) => _clearError('username'),
               validator: _requiredValidator('Username'),
               hint: '@yourname',
             ),
@@ -176,27 +252,95 @@ class AddressEditCard extends StatefulWidget {
 }
 
 class _AddressEditCardState extends State<AddressEditCard> {
+  static const String _draftKey = 'profile_address_edit_draft_v1';
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final Map<String, FocusNode> _focus = <String, FocusNode>{
+    'shipping': FocusNode(),
+    'billing': FocusNode(),
+  };
+  Map<String, String> _fieldErrors = <String, String>{};
   late final TextEditingController _shippingCtrl;
   late final TextEditingController _billingCtrl;
   bool _saving = false;
   bool _sameBilling = false;
+  bool _hasDraft = false;
+  bool _restoringDraft = false;
+  Timer? _draftTimer;
+
+  void _clearError(String field) {
+    if (!_fieldErrors.containsKey(field)) return;
+    setState(() => _fieldErrors.remove(field));
+  }
 
   @override
   void initState() {
     super.initState();
     _shippingCtrl = TextEditingController(text: widget.initialShipping);
     _billingCtrl = TextEditingController(text: widget.initialBilling);
+    _restoreDraft();
   }
 
   @override
   void dispose() {
     _shippingCtrl.dispose();
     _billingCtrl.dispose();
+    _draftTimer?.cancel();
+    for (final FocusNode node in _focus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
+  Future<void> _restoreDraft() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? value = prefs.getString(_draftKey);
+      if (!mounted || value == null) return;
+      final Map<String, dynamic> draft =
+          jsonDecode(value) as Map<String, dynamic>;
+      _restoringDraft = true;
+      _shippingCtrl.text = draft['shipping'] as String? ?? _shippingCtrl.text;
+      _billingCtrl.text = draft['billing'] as String? ?? _billingCtrl.text;
+      if (mounted) setState(() => _hasDraft = true);
+    } catch (_) {
+      // Drafts are best effort; preserve what the user entered in memory.
+    } finally {
+      _restoringDraft = false;
+    }
+  }
+
+  void _scheduleDraftSave() {
+    if (_restoringDraft) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          _draftKey,
+          jsonEncode(<String, String>{
+            'shipping': _shippingCtrl.text,
+            'billing': _billingCtrl.text,
+          }),
+        );
+        if (mounted) setState(() => _hasDraft = true);
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _discardDraft() async {
+    _draftTimer?.cancel();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_draftKey);
+    if (!mounted) return;
+    _restoringDraft = true;
+    _shippingCtrl.text = widget.initialShipping;
+    _billingCtrl.text = widget.initialBilling;
+    _restoringDraft = false;
+    setState(() => _hasDraft = false);
+  }
+
   Future<void> _submit() async {
+    if (_saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
@@ -206,27 +350,26 @@ class _AddressEditCardState extends State<AddressEditCard> {
             ? _shippingCtrl.text.trim()
             : _billingCtrl.text.trim(),
       );
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_draftKey);
+      if (mounted) setState(() => _hasDraft = false);
     } catch (e) {
       if (mounted) {
-        final ColorScheme scheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              safeUserMessage(e),
-              style: AppThemes.poppins(
-                context,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: scheme.onError,
-              ),
-            ),
-            backgroundColor: scheme.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        );
+        final Map<String, String> mapped = _mappedFieldErrors(e, const {
+          'shipping': [
+            'shipping',
+            'shipping_address',
+            'full_address',
+            'address',
+          ],
+          'billing': ['billing', 'billing_address'],
+        });
+        if (mapped.isNotEmpty) {
+          setState(() => _fieldErrors = mapped);
+          _focusFirstError(mapped, _focus);
+        } else {
+          _showSaveFailure(context, e);
+        }
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -245,14 +388,26 @@ class _AddressEditCardState extends State<AddressEditCard> {
         key: _formKey,
         child: Column(
           children: <Widget>[
+            if (_hasDraft)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _discardDraft,
+                  child: const Text('Discard saved address draft'),
+                ),
+              ),
             _SectionLabel(label: 'Shipping address'),
             _Field(
               controller: _shippingCtrl,
               label: 'Street, city, country',
               icon: Icons.local_shipping_outlined,
+              focusNode: _focus['shipping'],
+              errorText: _fieldErrors['shipping'],
               maxLines: 2,
               validator: _requiredValidator('Shipping address'),
               onChanged: (_) {
+                _clearError('shipping');
+                _scheduleDraftSave();
                 if (_sameBilling) setState(() {});
               },
             ),
@@ -286,6 +441,12 @@ class _AddressEditCardState extends State<AddressEditCard> {
                 controller: _billingCtrl,
                 label: 'Street, city, country',
                 icon: Icons.receipt_long_outlined,
+                focusNode: _focus['billing'],
+                errorText: _fieldErrors['billing'],
+                onChanged: (_) {
+                  _clearError('billing');
+                  _scheduleDraftSave();
+                },
                 maxLines: 2,
                 validator: _requiredValidator('Billing address'),
               ),
@@ -329,10 +490,21 @@ class PaymentEditCard extends StatefulWidget {
 
 class _PaymentEditCardState extends State<PaymentEditCard> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final Map<String, FocusNode> _focus = <String, FocusNode>{
+    'mobile': FocusNode(),
+    'payoutBank': FocusNode(),
+    'bankAccount': FocusNode(),
+  };
+  Map<String, String> _fieldErrors = <String, String>{};
   late final TextEditingController _mobileCtrl;
   late final TextEditingController _bankNameCtrl;
   late final TextEditingController _bankAccountCtrl;
   bool _saving = false;
+
+  void _clearError(String field) {
+    if (!_fieldErrors.containsKey(field)) return;
+    setState(() => _fieldErrors.remove(field));
+  }
 
   @override
   void initState() {
@@ -347,10 +519,14 @@ class _PaymentEditCardState extends State<PaymentEditCard> {
     _mobileCtrl.dispose();
     _bankNameCtrl.dispose();
     _bankAccountCtrl.dispose();
+    for (final FocusNode node in _focus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (_saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
@@ -361,25 +537,17 @@ class _PaymentEditCardState extends State<PaymentEditCard> {
       );
     } catch (e) {
       if (mounted) {
-        final ColorScheme scheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              safeUserMessage(e),
-              style: AppThemes.poppins(
-                context,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: scheme.onError,
-              ),
-            ),
-            backgroundColor: scheme.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        );
+        final Map<String, String> mapped = _mappedFieldErrors(e, const {
+          'mobile': ['mobile', 'phone', 'phone_number', 'telebirr'],
+          'payoutBank': ['bank', 'bank_name', 'provider_name', 'payout_bank'],
+          'bankAccount': ['account', 'account_number', 'bank_account'],
+        });
+        if (mapped.isNotEmpty) {
+          setState(() => _fieldErrors = mapped);
+          _focusFirstError(mapped, _focus);
+        } else {
+          _showSaveFailure(context, e);
+        }
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -402,6 +570,9 @@ class _PaymentEditCardState extends State<PaymentEditCard> {
               controller: _mobileCtrl,
               label: 'Telebirr number',
               icon: Icons.phone_android_rounded,
+              focusNode: _focus['mobile'],
+              errorText: _fieldErrors['mobile'],
+              onChanged: (_) => _clearError('mobile'),
               keyboardType: TextInputType.phone,
               validator: _requiredValidator('Mobile number'),
             ),
@@ -412,6 +583,9 @@ class _PaymentEditCardState extends State<PaymentEditCard> {
                 controller: _bankNameCtrl,
                 label: 'Payout bank',
                 icon: Icons.account_balance_outlined,
+                focusNode: _focus['payoutBank'],
+                errorText: _fieldErrors['payoutBank'],
+                onChanged: (_) => _clearError('payoutBank'),
                 validator: _requiredValidator('Payout bank'),
               ),
               _Field(
@@ -420,6 +594,9 @@ class _PaymentEditCardState extends State<PaymentEditCard> {
                     ? 'Replace bank account number (optional)'
                     : 'Bank account number',
                 icon: Icons.payments_outlined,
+                focusNode: _focus['bankAccount'],
+                errorText: _fieldErrors['bankAccount'],
+                onChanged: (_) => _clearError('bankAccount'),
                 keyboardType: TextInputType.number,
                 obscureText: true,
                 hint: widget.hasExistingBankAccount
@@ -470,11 +647,21 @@ class DeliveryEditCard extends StatefulWidget {
 
 class _DeliveryEditCardState extends State<DeliveryEditCard> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final Map<String, FocusNode> _focus = <String, FocusNode>{
+    'regions': FocusNode(),
+    'fee': FocusNode(),
+  };
+  Map<String, String> _fieldErrors = <String, String>{};
   late final TextEditingController _regionsCtrl;
   late final TextEditingController _feeCtrl;
   late bool _pickup;
   late String _processingTime;
   bool _saving = false;
+
+  void _clearError(String field) {
+    if (!_fieldErrors.containsKey(field)) return;
+    setState(() => _fieldErrors.remove(field));
+  }
 
   @override
   void initState() {
@@ -489,10 +676,14 @@ class _DeliveryEditCardState extends State<DeliveryEditCard> {
   void dispose() {
     _regionsCtrl.dispose();
     _feeCtrl.dispose();
+    for (final FocusNode node in _focus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (_saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
@@ -504,25 +695,16 @@ class _DeliveryEditCardState extends State<DeliveryEditCard> {
       );
     } catch (e) {
       if (mounted) {
-        final ColorScheme scheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              safeUserMessage(e),
-              style: AppThemes.poppins(
-                context,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: scheme.onError,
-              ),
-            ),
-            backgroundColor: scheme.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        );
+        final Map<String, String> mapped = _mappedFieldErrors(e, const {
+          'regions': ['regions', 'delivery_regions'],
+          'fee': ['fee', 'delivery_fee'],
+        });
+        if (mapped.isNotEmpty) {
+          setState(() => _fieldErrors = mapped);
+          _focusFirstError(mapped, _focus);
+        } else {
+          _showSaveFailure(context, e);
+        }
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -544,6 +726,9 @@ class _DeliveryEditCardState extends State<DeliveryEditCard> {
               controller: _regionsCtrl,
               label: 'Delivery regions (comma separated)',
               icon: Icons.map_outlined,
+              focusNode: _focus['regions'],
+              errorText: _fieldErrors['regions'],
+              onChanged: (_) => _clearError('regions'),
               hint: 'Addis Ababa, Adama, Bishoftu',
               maxLines: 2,
               validator: _requiredValidator('Delivery regions'),
@@ -552,6 +737,9 @@ class _DeliveryEditCardState extends State<DeliveryEditCard> {
               controller: _feeCtrl,
               label: 'Delivery fee (ETB)',
               icon: Icons.sell_outlined,
+              focusNode: _focus['fee'],
+              errorText: _fieldErrors['fee'],
+              onChanged: (_) => _clearError('fee'),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -1189,6 +1377,8 @@ class _Field extends StatelessWidget {
     this.hint,
     this.suffixIcon,
     this.onChanged,
+    this.focusNode,
+    this.errorText,
   });
 
   final TextEditingController controller;
@@ -1202,6 +1392,8 @@ class _Field extends StatelessWidget {
   final String? hint;
   final Widget? suffixIcon;
   final ValueChanged<String>? onChanged;
+  final FocusNode? focusNode;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -1215,6 +1407,7 @@ class _Field extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
         controller: controller,
+        focusNode: focusNode,
         keyboardType: keyboardType,
         obscureText: obscureText,
         maxLines: obscureText ? 1 : maxLines,
@@ -1286,6 +1479,7 @@ class _Field extends StatelessWidget {
             fontSize: 10,
             color: const Color(0xFFC62828),
           ),
+          errorText: errorText,
         ),
       ),
     );

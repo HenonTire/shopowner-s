@@ -456,6 +456,24 @@ class BackendAuthService implements AuthService {
     }
   }
 
+  bool _isInvalidRefreshCredential(http.Response response) {
+    if (response.statusCode != 400) return false;
+    try {
+      final Object? decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return false;
+      final String detail = <Object?>[
+        decoded['detail'],
+        decoded['code'],
+      ].whereType<String>().join(' ').toLowerCase();
+      return detail.contains('token_not_valid') ||
+          detail.contains('invalid token') ||
+          detail.contains('token is invalid') ||
+          detail.contains('refresh token expired');
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Future<void> login(LoginRequest request) async {
     final http.Client activeClient = ApiHttpClient(client ?? http.Client());
@@ -554,6 +572,9 @@ class BackendAuthService implements AuthService {
       final Map<String, dynamic> body = _decodeBody(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (_isInvalidRefreshCredential(response)) {
+          throw const UnauthorizedException();
+        }
         throw ErrorMapper.fromHttpResponse(response);
       }
 
@@ -581,12 +602,15 @@ class BackendAuthService implements AuthService {
         await AuthSessionStore.persistCookieHeader(refreshedCookie);
       }
       await AuthSessionStore.save(AuthSession(token: token, user: currentUser));
-    } on AppException {
+    } on UnauthorizedException {
       await AuthSessionStore.clear();
+      rethrow;
+    } on AppException {
+      // A network, timeout, rate-limit, or server failure does not prove the
+      // saved refresh credential is invalid. Keep the session for a retry.
       rethrow;
     } catch (error) {
       AppDiagnostics.apiFailure('token refresh', error.runtimeType);
-      await AuthSessionStore.clear();
       throw ErrorMapper.fromObject(error);
     } finally {
       if (client == null) {

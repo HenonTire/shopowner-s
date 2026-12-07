@@ -101,7 +101,7 @@ class ErrorMapper {
         return app.ValidationException(
           message: fields.isNotEmpty
               ? 'Please correct the highlighted information.'
-              : detail ?? 'Some information needs to be corrected.',
+              : 'Some information needs to be corrected. Review the form and try again.',
           fieldErrors: fields,
           statusCode: status,
         );
@@ -197,16 +197,13 @@ class ErrorMapper {
       ),
       r'$1=[redacted]',
     );
-    clean = clean.replaceAll(
-      RegExp(r'\b\d[\d -]{6,}\d\b'),
-      '[redacted]',
-    );
+    clean = clean.replaceAll(RegExp(r'\b\d[\d -]{6,}\d\b'), '[redacted]');
     if (clean.length > 160) clean = '${clean.substring(0, 157)}...';
     return clean;
   }
 
   static String _rewriteFieldMessage(String field, String message) {
-    final String label = _fieldLabels[field] ?? field.replaceAll('_', ' ');
+    final String label = _fieldLabels[field] ?? 'this information';
     final String lower = message.toLowerCase();
     if (lower.contains('may not be blank') ||
         lower.contains('this field is required')) {
@@ -223,9 +220,54 @@ class ErrorMapper {
       if (field == 'email') {
         return 'An account with this email already exists.';
       }
+      if (field == 'name' || field == 'shop_name') {
+        return 'That shop name is already in use. Choose another name.';
+      }
+      if (field == 'domain' || field == 'custom_domain') {
+        return 'That domain is already in use. Choose another domain.';
+      }
       return 'That $label is already in use.';
     }
-    return message;
+    if (field == 'password' || field == 'new_password') {
+      if (lower.contains('common') ||
+          lower.contains('too short') ||
+          lower.contains('too weak') ||
+          lower.contains('at least')) {
+        return 'Choose a longer password that is harder to guess.';
+      }
+    }
+    if (field == 'phone' || field == 'phone_number' || field == 'mobile') {
+      if (lower.contains('valid') ||
+          lower.contains('invalid') ||
+          lower.contains('format')) {
+        return 'Enter a valid phone number.';
+      }
+    }
+    if (field == 'name' || field == 'shop_name') {
+      if (lower.contains('already') ||
+          lower.contains('taken') ||
+          lower.contains('exists')) {
+        return 'That shop name is already in use. Choose another name.';
+      }
+      if (lower.contains('too short') || lower.contains('at least')) {
+        return 'Enter a shop name with at least 2 characters.';
+      }
+    }
+    if (field == 'domain' || field == 'custom_domain') {
+      if (lower.contains('already') ||
+          lower.contains('taken') ||
+          lower.contains('exists')) {
+        return 'That domain is already in use. Choose another domain.';
+      }
+      if (lower.contains('valid') ||
+          lower.contains('invalid') ||
+          lower.contains('format')) {
+        return 'Enter a valid domain name.';
+      }
+    }
+    // Backend validation text is not user-facing copy. It can contain
+    // implementation details or echoed input, so use a safe prompt instead.
+    return 'Check this information.';
   }
 
   static String _fieldKey(String key) => key.replaceAll('-', '_');
@@ -238,8 +280,15 @@ class ErrorMapper {
     'first_name': 'your first name',
     'last_name': 'your last name',
     'phone_number': 'a phone number',
-    'name': 'a name',
     'full_address': 'an address',
+    'name': 'a shop name',
+    'shop_name': 'a shop name',
+    'domain': 'a domain name',
+    'custom_domain': 'a domain name',
+    'phone': 'a phone number',
+    'mobile': 'a phone number',
+    'regions': 'delivery regions',
+    'fee': 'a delivery fee',
   };
 
   static Duration? _retryAfter(Map<String, String> headers) {

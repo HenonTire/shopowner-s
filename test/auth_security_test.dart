@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:async' as async;
 import 'dart:convert';
 import 'dart:io';
 
@@ -19,6 +20,7 @@ import 'package:shop_manager/services/auth_service.dart';
 import 'package:shop_manager/core/errors/app_exception.dart';
 import 'package:shop_manager/core/errors/error_mapper.dart';
 import 'package:shop_manager/core/errors/api_retry.dart';
+import 'package:shop_manager/main.dart' as app;
 
 class _MemoryAuthStorage implements AuthSecureStorage {
   final Map<String, String> values = <String, String>{};
@@ -306,9 +308,88 @@ void main() {
       ),
     );
 
-    expect(error.fieldErrors['account_number'], isNot(contains('123456789012')));
+    expect(
+      error.fieldErrors['account_number'],
+      isNot(contains('123456789012')),
+    );
     expect(error.fieldErrors['verification_code'], isNot(contains('482913')));
   });
+
+  test('validation messages never expose backend text', () {
+    final AppException error = ErrorMapper.fromHttpResponse(
+      http.Response(
+        '{"detail":"Internal serializer at https://host.test/path?token=abc",'
+        '"custom_field":["Unexpected database failure: password=hunter2"]}',
+        422,
+      ),
+    );
+    expect(error.userMessage, isNot(contains('serializer')));
+    expect(error.userMessage, isNot(contains('https://')));
+    expect(error.fieldErrors.values.join(' '), isNot(contains('database')));
+    expect(error.fieldErrors.values.join(' '), isNot(contains('hunter2')));
+  });
+
+  test('common DRF validation responses retain useful safe field copy', () {
+    final List<({String body, String key, String message})> cases =
+        <({String body, String key, String message})>[
+          (
+            body: '{"email":["A user with this email already exists."]}',
+            key: 'email',
+            message: 'An account with this email already exists.',
+          ),
+          (
+            body: '{"password":["This password is too common."]}',
+            key: 'password',
+            message: 'Choose a longer password that is harder to guess.',
+          ),
+          (
+            body: '{"password":["This password is too short."]}',
+            key: 'password',
+            message: 'Choose a longer password that is harder to guess.',
+          ),
+          (
+            body: '{"phone_number":["Enter a valid phone number."]}',
+            key: 'phone_number',
+            message: 'Enter a valid phone number.',
+          ),
+          (
+            body: '{"full_address":["This field may not be blank."]}',
+            key: 'full_address',
+            message: 'Enter an address.',
+          ),
+          (
+            body: '{"name":["A shop with this name already exists."]}',
+            key: 'name',
+            message: 'That shop name is already in use. Choose another name.',
+          ),
+          (
+            body: '{"domain":["This domain is already taken."]}',
+            key: 'domain',
+            message: 'That domain is already in use. Choose another domain.',
+          ),
+          (
+            body: '{"domain":["Enter a valid domain."]}',
+            key: 'domain',
+            message: 'Enter a valid domain name.',
+          ),
+        ];
+    for (final testCase in cases) {
+      final AppException mapped = ErrorMapper.fromHttpResponse(
+        http.Response(testCase.body, 422),
+      );
+      expect(mapped.fieldErrors[testCase.key], testCase.message);
+    }
+  });
+
+  test(
+    'unknown mutation outcome is limited to connection and timeout errors',
+    () {
+      expect(isUnknownMutationOutcome(const NoConnectionException()), isTrue);
+      expect(isUnknownMutationOutcome(const TimeoutException()), isTrue);
+      expect(isUnknownMutationOutcome(const ServerException()), isFalse);
+      expect(isUnknownMutationOutcome(const ValidationException()), isFalse);
+    },
+  );
 
   testWidgets('login can open with a duplicate email prefilled', (
     WidgetTester tester,
@@ -322,8 +403,9 @@ void main() {
       ),
     );
 
-    final TextFormField field =
-        tester.widget<TextFormField>(find.byType(TextFormField).first);
+    final TextFormField field = tester.widget<TextFormField>(
+      find.byType(TextFormField).first,
+    );
     expect(field.controller?.text, 'taken@example.com');
   });
 
@@ -426,6 +508,42 @@ void main() {
     );
     expect(response.statusCode, 200);
     expect(attempts, 3);
+    client.close();
+  });
+
+  test('GET honors a zero Retry-After for 429', () async {
+    int attempts = 0;
+    final ApiHttpClient client = ApiHttpClient(
+      MockClient((_) async {
+        attempts++;
+        return attempts == 1
+            ? http.Response('busy', 429, headers: const {'retry-after': '0'})
+            : http.Response('ok', 200);
+      }),
+    );
+    final http.Response response = await client.get(
+      Uri.parse('https://api.example.test/items/'),
+    );
+    expect(response.statusCode, 200);
+    expect(attempts, 2);
+    client.close();
+  });
+
+  test('request timeout is mapped without waiting 20 seconds', () async {
+    final ApiHttpClient client = ApiHttpClient(
+      MockClient((_) => Completer<http.Response>().future),
+      requestTimeout: const Duration(milliseconds: 1),
+    );
+    await expectLater(
+      client.post(Uri.parse('https://api.example.test/items/')),
+      throwsA(
+        isA<AppException>().having(
+          (AppException error) => error.code,
+          'error code',
+          'TIMEOUT',
+        ),
+      ),
+    );
     client.close();
   });
 
@@ -712,6 +830,137 @@ void main() {
       expect(storage.values, isEmpty);
     },
   );
+
+  test(
+    'recognized invalid-token refresh response clears the saved session',
+    () async {
+      await AuthSessionStore.save(
+        AuthSession(token: _expiredJwt(), user: _user),
+      );
+      await AuthSessionStore.persistCookieHeader('refresh=private; Path=/');
+      final BackendAuthService service = BackendAuthService(
+        baseUrl: 'https://api.example.test',
+        client: MockClient(
+          (_) async => http.Response(
+            '{"detail":"Token is invalid or expired","code":"token_not_valid"}',
+            400,
+          ),
+        ),
+      );
+      await expectLater(
+        service.refreshToken(),
+        throwsA(isA<UnauthorizedException>()),
+      );
+      expect(AuthSessionStore.current, isNull);
+      expect(storage.values, isEmpty);
+    },
+  );
+
+  test('temporary refresh failures preserve every saved credential', () async {
+    final List<http.Client Function()> clients = <http.Client Function()>[
+      () => MockClient((_) async => throw http.ClientException('offline')),
+      () => MockClient((_) async => throw async.TimeoutException('timeout')),
+      () => MockClient((_) async => http.Response('{}', 503)),
+      () => MockClient((_) async => http.Response('{}', 429)),
+    ];
+
+    for (final http.Client Function() createClient in clients) {
+      await AuthSessionStore.save(
+        AuthSession(token: _expiredJwt(), user: _user),
+      );
+      await AuthSessionStore.persistCookieHeader('refresh=private; Path=/');
+      final Map<String, String> before = Map<String, String>.of(storage.values);
+      final BackendAuthService service = BackendAuthService(
+        baseUrl: 'https://api.example.test',
+        client: createClient(),
+      );
+      await expectLater(service.refreshToken(), throwsA(isA<AppException>()));
+      expect(AuthSessionStore.current, isNotNull);
+      expect(storage.values, before);
+    }
+  });
+
+  test(
+    'a retry after temporary startup failure refreshes the saved session',
+    () async {
+      await AuthSessionStore.save(
+        AuthSession(token: _expiredJwt(), user: _user),
+      );
+      await AuthSessionStore.persistCookieHeader('refresh=private; Path=/');
+      int attempts = 0;
+      final BackendAuthService service = BackendAuthService(
+        baseUrl: 'https://api.example.test',
+        client: MockClient((_) async {
+          attempts++;
+          if (attempts == 1) throw http.ClientException('offline');
+          return http.Response('{"access":"fresh-access"}', 200);
+        }),
+      );
+      await expectLater(service.refreshToken(), throwsA(isA<AppException>()));
+      expect(storage.values['auth_cookie'], contains('refresh=private'));
+      await service.refreshToken();
+      expect(AuthSessionStore.token, 'fresh-access');
+      expect(storage.values['auth_cookie'], contains('refresh=private'));
+    },
+  );
+
+  testWidgets('temporary startup failure shows retry without exposing app', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      app.MainApp(
+        startupError: const NoConnectionException(),
+        hasShopChecker: () async => true,
+        authenticatedHomeBuilder: (_) => const Text('Authenticated home'),
+      ),
+    );
+    expect(find.text('Can’t reach Shikela'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Authenticated home'), findsNothing);
+  });
+
+  testWidgets(
+    'Retry restores a saved session and continues to signed-in home',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        app.MainApp(
+          startupError: const NoConnectionException(),
+          startupRetryOverride: () async => true,
+          hasShopChecker: () async => true,
+          authenticatedHomeBuilder: (_) => const Text('Authenticated home'),
+        ),
+      );
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Authenticated home'), findsOneWidget);
+    },
+  );
+
+  testWidgets('successful startup routes through the shop access gate', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      app.MainApp(
+        goHome: true,
+        hasShopChecker: () async => true,
+        authenticatedHomeBuilder: (_) => const Text('Authenticated home'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Authenticated home'), findsOneWidget);
+  });
+
+  testWidgets('expired startup state asks the user to log in again', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(app.MainApp(sessionExpired: true));
+    expect(
+      find.text('Your session expired. Please log in again.'),
+      findsOneWidget,
+    );
+  });
 
   test('simultaneous refresh calls share one backend request', () async {
     await AuthSessionStore.save(

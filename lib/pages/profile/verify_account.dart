@@ -33,6 +33,9 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
   bool _consentGiven = false;
   final TextEditingController _docTypeCtrl = TextEditingController();
   final TextEditingController _docNumberCtrl = TextEditingController();
+  final FocusNode _docTypeFocus = FocusNode();
+  final FocusNode _docNumberFocus = FocusNode();
+  Map<String, String> _documentFieldErrors = <String, String>{};
   Uint8List? _frontBytes;
   String? _frontName;
   Uint8List? _backBytes;
@@ -58,6 +61,8 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
     _resendTimer?.cancel();
     _docTypeCtrl.dispose();
     _docNumberCtrl.dispose();
+    _docTypeFocus.dispose();
+    _docNumberFocus.dispose();
     super.dispose();
   }
 
@@ -152,6 +157,7 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
   }
 
   Future<void> _submitIdentity() async {
+    if (_submitting) return;
     if (_docTypeCtrl.text.trim().isEmpty) {
       _showSnack('Enter the document type.');
       return;
@@ -184,8 +190,30 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _submitting = false);
-      _showSnack(safeUserMessage(e));
+      final AppException appError = e is AppException
+          ? e
+          : const UnknownException();
+      final Map<String, String> mapped = <String, String>{};
+      for (final MapEntry<String, String> entry
+          in appError.fieldErrors.entries) {
+        final String key = entry.key.toLowerCase().replaceAll('-', '_');
+        if (key == 'document_type' || key == 'documenttype') {
+          mapped['document_type'] = entry.value;
+        } else if (key == 'document_number' || key == 'documentnumber') {
+          mapped['document_number'] = entry.value;
+        }
+      }
+      setState(() {
+        _submitting = false;
+        _documentFieldErrors = mapped;
+      });
+      if (mapped.isEmpty) {
+        _showSnack(safeUserMessage(appError));
+      } else if (mapped.containsKey('document_type')) {
+        _docTypeFocus.requestFocus();
+      } else {
+        _docNumberFocus.requestFocus();
+      }
     }
   }
 
@@ -709,12 +737,20 @@ class _VerifyAccountPageState extends State<VerifyAccountPage> {
           controller: _docTypeCtrl,
           label: 'Document type',
           hint: 'e.g. National ID, Passport, Driver\'s Licence',
+          focusNode: _docTypeFocus,
+          errorText: _documentFieldErrors['document_type'],
+          onChanged: (_) =>
+              setState(() => _documentFieldErrors.remove('document_type')),
         ),
         const SizedBox(height: 4),
         _SimpleField(
           controller: _docNumberCtrl,
           label: 'Document number',
           hint: 'e.g. ID123456789',
+          focusNode: _docNumberFocus,
+          errorText: _documentFieldErrors['document_number'],
+          onChanged: (_) =>
+              setState(() => _documentFieldErrors.remove('document_number')),
         ),
         const SizedBox(height: 16),
         Text(
@@ -1234,10 +1270,16 @@ class _SimpleField extends StatelessWidget {
     required this.controller,
     required this.label,
     this.hint,
+    this.focusNode,
+    this.errorText,
+    this.onChanged,
   });
   final TextEditingController controller;
   final String label;
   final String? hint;
+  final FocusNode? focusNode;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1245,6 +1287,8 @@ class _SimpleField extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return TextField(
       controller: controller,
+      focusNode: focusNode,
+      onChanged: onChanged,
       style: AppThemes.poppins(
         context,
         fontSize: 13,
@@ -1253,6 +1297,7 @@ class _SimpleField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
+        errorText: errorText,
         hintStyle: AppThemes.poppins(
           context,
           fontSize: 11,

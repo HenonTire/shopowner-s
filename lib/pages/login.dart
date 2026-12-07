@@ -11,12 +11,14 @@ class LoginPage extends StatefulWidget {
     super.key,
     AuthService? authService,
     this.initialIdentifier = '',
+    this.initialMessage,
     this.isDarkMode = false,
     this.onThemeChanged,
   }) : authService = authService ?? BackendAuthService();
 
   final AuthService authService;
   final String initialIdentifier;
+  final String? initialMessage;
   final bool isDarkMode;
   final ValueChanged<bool>? onThemeChanged;
 
@@ -43,6 +45,7 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     _identifierController.text = widget.initialIdentifier;
+    _errorMessage = widget.initialMessage;
     _identifierController.addListener(() {
       if (_identifierError != null || _errorMessage != null) {
         setState(() {
@@ -122,7 +125,8 @@ class _LoginPageState extends State<LoginPage> {
         _errorMessage = wait == null || wait.inSeconds <= 0
             ? error.userMessage
             : '${error.userMessage} Try again in ${wait.inSeconds} seconds.';
-        _identifierError = error.fieldErrors['identifier'] ??
+        _identifierError =
+            error.fieldErrors['identifier'] ??
             error.fieldErrors['email'] ??
             error.fieldErrors['phone'];
         _passwordError =

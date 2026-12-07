@@ -146,6 +146,9 @@ class _AddProductPageState extends ConsumerState<AddProductPage> {
   bool _userEditedDraft = false;
   bool _hasSavedDraft = false;
   bool _draftStorageWarning = false;
+  bool _outcomeUnknown = false;
+  bool _checkingOutcome = false;
+  String? _outcomeCheckError;
 
   final List<String> _baseCategories = <String>[
     'General',
@@ -541,9 +544,51 @@ class _AddProductPageState extends ConsumerState<AddProductPage> {
         setState(() => _fieldErrors = e.fieldErrors);
         _focusFirstInvalidField(e.fieldErrors);
       }
-      _showSnack(safeUserMessage(e), error: true);
+      if (!widget.isEditing && isUnknownMutationOutcome(e)) {
+        setState(() => _outcomeUnknown = true);
+      } else {
+        _showSnack(safeUserMessage(e), error: true);
+      }
     } finally {
       if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _refreshAndCheckProduct() async {
+    if (_checkingOutcome) return;
+    setState(() {
+      _checkingOutcome = true;
+      _outcomeCheckError = null;
+    });
+    try {
+      final List<Product> products = await ref
+          .read(productRepositoryProvider)
+          .fetchProducts();
+      if (!mounted) return;
+      final String name = _nameController.text.trim().toLowerCase();
+      final bool found = products.any(
+        (Product product) => product.name.trim().toLowerCase() == name,
+      );
+      if (found) {
+        await _clearDraftAfterSave();
+        if (!mounted) return;
+        ref.invalidate(productsProvider);
+        _showSnack('This product is already in your list.');
+        widget.onProductSaved?.call();
+        return;
+      }
+      setState(() {
+        _outcomeUnknown = false;
+        _outcomeCheckError = null;
+      });
+      _showSnack('No matching product was found. You can try saving again.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _outcomeCheckError = 'Could not check your product list. Retry.',
+      );
+    } finally {
+      if (mounted) setState(() => _checkingOutcome = false);
     }
   }
 
@@ -1041,6 +1086,36 @@ class _AddProductPageState extends ConsumerState<AddProductPage> {
                       ),
                     ],
                   ),
+                  if (_outcomeUnknown)
+                    _card(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          const Text(
+                            'We couldn’t confirm that this went through. Check your product list before trying again.',
+                          ),
+                          if (_outcomeCheckError != null)
+                            Text(
+                              _outcomeCheckError!,
+                              style: TextStyle(color: scheme.error),
+                            ),
+                          TextButton.icon(
+                            onPressed: _checkingOutcome
+                                ? null
+                                : _refreshAndCheckProduct,
+                            icon: _checkingOutcome
+                                ? const SizedBox.square(
+                                    dimension: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh_rounded),
+                            label: const Text('Refresh and check'),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (_draftStorageWarning)
                     Padding(
                       padding: const EdgeInsets.only(left: 12, bottom: 8),
@@ -1659,7 +1734,9 @@ class _AddProductPageState extends ConsumerState<AddProductPage> {
                       Expanded(
                         flex: 2,
                         child: ElevatedButton(
-                          onPressed: _isSaving ? null : _save,
+                          onPressed: (_isSaving || _outcomeUnknown)
+                              ? null
+                              : _save,
                           style: ElevatedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                           ),

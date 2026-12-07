@@ -17,6 +17,7 @@ import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/widgets/shop_owner_dashboard_drawer.dart';
 import 'package:shop_manager/widgets/shop_setup_checklist.dart';
 import 'package:shop_manager/widgets/refresh_error_listener.dart';
+import 'package:shop_manager/widgets/retained_future_builder.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   HomePage({
@@ -56,8 +57,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _checklistPayment =
-          prefs.getBool('shop_setup_checklist_payment') == true;
+      _checklistPayment = prefs.getBool('shop_setup_checklist_payment') == true;
       _checklistDelivery =
           prefs.getBool('shop_setup_checklist_delivery') == true;
       _showSetupChecklist =
@@ -530,23 +530,109 @@ class _HomePageState extends ConsumerState<HomePage> {
       alpha: isDark ? 0.06 : 0.045,
     );
 
-    return FutureBuilder<WeeklyReport>(
+    return RetainedFutureBuilder<WeeklyReport>(
       future: _weeklyReportFuture,
-      builder: (BuildContext context, AsyncSnapshot<WeeklyReport> snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: weeklyCardColor,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: weeklyCardBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Loading weekly analytics...',
+      builder:
+          (
+            BuildContext context,
+            AsyncSnapshot<WeeklyReport> snapshot,
+            bool refreshFailed,
+          ) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: weeklyCardColor,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: weeklyCardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Loading weekly analytics...',
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 13,
+                        color: mutedTextColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const LinearProgressIndicator(minHeight: 5),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Preparing chart points',
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 12,
+                        color: mutedTextColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            if (snapshot.hasError && !snapshot.hasData) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: weeklyCardColor,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: weeklyCardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Could not load weekly report',
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Check your API connectivity and try again.',
+                      style: AppThemes.poppins(
+                        context,
+                        fontSize: 12,
+                        color: mutedTextColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _loadWeeklyReport,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Retry'),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            final WeeklyReport? report = snapshot.data;
+            if (report == null || report.points.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: weeklyCardColor,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: weeklyCardBorder),
+                ),
+                child: Text(
+                  'No weekly data available yet.',
                   style: AppThemes.poppins(
                     context,
                     fontSize: 13,
@@ -554,240 +640,177 @@ class _HomePageState extends ConsumerState<HomePage> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 12),
-                const LinearProgressIndicator(minHeight: 5),
-                const SizedBox(height: 12),
-                Text(
-                  'Preparing chart points',
-                  style: AppThemes.poppins(
-                    context,
-                    fontSize: 12,
-                    color: mutedTextColor,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
+              );
+            }
 
-        if (snapshot.hasError) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: weeklyCardColor,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: weeklyCardBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Could not load weekly report',
-                  style: AppThemes.poppins(
-                    context,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Check your API connectivity and try again.',
-                  style: AppThemes.poppins(
-                    context,
-                    fontSize: 12,
-                    color: mutedTextColor,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _loadWeeklyReport,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Retry'),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
+            final int safeIndex = _clampIndex(
+              _selectedPointIndex,
+              report.points.length,
+            );
+            final WeeklyReportPoint selectedPoint = report.points[safeIndex];
+            final bool isPositiveTrend = report.growthRate >= 0;
 
-        final WeeklyReport? report = snapshot.data;
-        if (report == null || report.points.isEmpty) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: weeklyCardColor,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: weeklyCardBorder),
-            ),
-            child: Text(
-              'No weekly data available yet.',
-              style: AppThemes.poppins(
-                context,
-                fontSize: 13,
-                color: mutedTextColor,
-                fontWeight: FontWeight.w500,
+            return Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+              decoration: BoxDecoration(
+                color: weeklyCardColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: weeklyCardBorder),
+                boxShadow: [
+                  BoxShadow(
+                    color: weeklyCardShadow,
+                    blurRadius: 16,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-            ),
-          );
-        }
-
-        final int safeIndex = _clampIndex(
-          _selectedPointIndex,
-          report.points.length,
-        );
-        final WeeklyReportPoint selectedPoint = report.points[safeIndex];
-        final bool isPositiveTrend = report.growthRate >= 0;
-
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-          decoration: BoxDecoration(
-            color: weeklyCardColor,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: weeklyCardBorder),
-            boxShadow: [
-              BoxShadow(
-                color: weeklyCardShadow,
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Row(
+              child: Column(
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Revenue Trend',
-                          style: AppThemes.poppins(
-                            context,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                  if (refreshFailed)
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Text(
+                            'Couldn’t refresh. Your last report is shown.',
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        TextButton(
+                          onPressed: _loadWeeklyReport,
+                          child: const Text('Retry'),
+                        ),
                       ],
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: (isPositiveTrend ? Colors.green : Colors.red)
-                          .withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: (isPositiveTrend ? Colors.green : Colors.red)
-                            .withValues(alpha: 0.35),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Revenue Trend',
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                          ],
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          isPositiveTrend
-                              ? Icons.trending_up_rounded
-                              : Icons.trending_down_rounded,
-                          size: 16,
-                          color: isPositiveTrend
-                              ? Colors.green.shade700
-                              : Colors.red.shade700,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _formatPercent(report.growthRate),
-                          style: AppThemes.poppins(
-                            context,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isPositiveTrend
-                                ? Colors.green.shade700
-                                : Colors.red.shade700,
+                        decoration: BoxDecoration(
+                          color: (isPositiveTrend ? Colors.green : Colors.red)
+                              .withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: (isPositiveTrend ? Colors.green : Colors.red)
+                                .withValues(alpha: 0.35),
                           ),
                         ),
-                      ],
-                    ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isPositiveTrend
+                                  ? Icons.trending_up_rounded
+                                  : Icons.trending_down_rounded,
+                              size: 16,
+                              color: isPositiveTrend
+                                  ? Colors.green.shade700
+                                  : Colors.red.shade700,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _formatPercent(report.growthRate),
+                              style: AppThemes.poppins(
+                                context,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isPositiveTrend
+                                    ? Colors.green.shade700
+                                    : Colors.red.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _loadWeeklyReport,
+                        icon: Icon(
+                          Icons.refresh_rounded,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    onPressed: _loadWeeklyReport,
-                    icon: Icon(Icons.refresh_rounded, color: scheme.primary),
+                  const SizedBox(height: 16),
+                  _InteractiveWeeklyChart(
+                    points: report.points,
+                    selectedIndex: safeIndex,
+                    onSelectIndex: (int index) {
+                      setState(() {
+                        _selectedPointIndex = index;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _metricChip(
+                          context,
+                          label: 'Selected day',
+                          labelFontSize: 10,
+                          valueFontSize: 10,
+                          value:
+                              '${selectedPoint.dayLabel} - ${_formatCurrency(selectedPoint.sales)}',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _metricChip(
+                          context,
+                          label: 'Orders',
+                          value: '${selectedPoint.orders}',
+                          valueFontSize: 12,
+                          labelFontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _metricChip(
+                          context,
+                          label: 'Week total',
+                          labelFontSize: 12,
+                          value: _formatCurrency(report.totalSales),
+                          valueFontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _metricChip(
+                          context,
+                          label: 'Avg. Basket',
+                          value: _formatCurrency(report.averageBasket),
+                          valueFontSize: 12,
+                          labelFontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              _InteractiveWeeklyChart(
-                points: report.points,
-                selectedIndex: safeIndex,
-                onSelectIndex: (int index) {
-                  setState(() {
-                    _selectedPointIndex = index;
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _metricChip(
-                      context,
-                      label: 'Selected day',
-                      labelFontSize: 10,
-                      valueFontSize: 10,
-                      value:
-                          '${selectedPoint.dayLabel} - ${_formatCurrency(selectedPoint.sales)}',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _metricChip(
-                      context,
-                      label: 'Orders',
-                      value: '${selectedPoint.orders}',
-                      valueFontSize: 12,
-                      labelFontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _metricChip(
-                      context,
-                      label: 'Week total',
-                      labelFontSize: 12,
-                      value: _formatCurrency(report.totalSales),
-                      valueFontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _metricChip(
-                      context,
-                      label: 'Avg. Basket',
-                      value: _formatCurrency(report.averageBasket),
-                      valueFontSize: 12,
-                      labelFontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
+            );
+          },
     );
   }
 
@@ -921,12 +944,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                 const SizedBox(height: 24),
 
                 // ── Total Sales card (backend-integrated) ────────────────────
-                FutureBuilder<WeeklyReport>(
+                RetainedFutureBuilder<WeeklyReport>(
                   future: _weeklyReportFuture,
                   builder:
                       (
                         BuildContext context,
                         AsyncSnapshot<WeeklyReport> snapshot,
+                        bool refreshFailed,
                       ) {
                         final AuthUser? user = AuthSessionStore.user;
                         final String shopNameRaw = user?.shopName.trim() ?? '';
@@ -935,7 +959,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                             : shopNameRaw;
 
                         final bool isLoading =
-                            snapshot.connectionState == ConnectionState.waiting;
+                            snapshot.connectionState ==
+                                ConnectionState.waiting &&
+                            !snapshot.hasData;
                         final bool hasError = snapshot.hasError;
                         final WeeklyReport? report = snapshot.data;
 
@@ -968,6 +994,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (refreshFailed)
+                                TextButton.icon(
+                                  onPressed: _loadWeeklyReport,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text('Couldn’t refresh. Retry'),
+                                ),
                               Row(
                                 children: [
                                   Container(

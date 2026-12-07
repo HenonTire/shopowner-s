@@ -15,10 +15,12 @@ class WelcomePage extends StatefulWidget {
     super.key,
     required this.isDarkMode,
     required this.onThemeChanged,
+    this.message,
   });
 
   final bool isDarkMode;
   final ValueChanged<bool> onThemeChanged;
+  final String? message;
 
   @override
   State<WelcomePage> createState() => _WelcomePageState();
@@ -42,14 +44,17 @@ class _WelcomePageState extends State<WelcomePage>
     _controller.dispose();
     super.dispose();
   }
-void _goToSignup() {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => const SignupFlowPage(), // Replace with your signup page
-    ),
-  );
-}
+
+  void _goToSignup() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            const SignupFlowPage(), // Replace with your signup page
+      ),
+    );
+  }
+
   void _goToLogin() {
     Navigator.push(
       context,
@@ -57,6 +62,7 @@ void _goToSignup() {
         builder: (context) => LoginPage(
           isDarkMode: widget.isDarkMode,
           onThemeChanged: widget.onThemeChanged,
+          initialMessage: widget.message,
         ),
       ),
     );
@@ -138,6 +144,20 @@ void _goToSignup() {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (widget.message != null) ...<Widget>[
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: scheme.errorContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              widget.message!,
+                              style: TextStyle(color: scheme.onErrorContainer),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         const SizedBox(height: 4),
                         _reveal(0, _Hero(scheme: scheme)),
                         const SizedBox(height: 40),
@@ -190,14 +210,15 @@ class _Hero extends StatelessWidget {
         Text(
           'business ecosystem',
           textAlign: TextAlign.center,
-          style: AppThemes.poppins(
-            context,
-            fontSize: 8,
-            fontWeight: FontWeight.w400,
-          ).copyWith(
-            color: scheme.onSurface.withValues(alpha: 0.55),
-            letterSpacing: 1.4,
-          ),
+          style:
+              AppThemes.poppins(
+                context,
+                fontSize: 8,
+                fontWeight: FontWeight.w400,
+              ).copyWith(
+                color: scheme.onSurface.withValues(alpha: 0.55),
+                letterSpacing: 1.4,
+              ),
         ),
         const SizedBox(height: 28),
         Text(
@@ -213,13 +234,17 @@ class _Hero extends StatelessWidget {
         Text(
           'Manage, grow, and scale your Shop.',
           textAlign: TextAlign.center,
-          style: AppThemes.poppins(
-            context,
-            fontSize: 10,
-            fontWeight: FontWeight.w400,
-          ).copyWith(color: scheme.onSurface.withValues(alpha: 0.65), height: 1.5),
+          style:
+              AppThemes.poppins(
+                context,
+                fontSize: 10,
+                fontWeight: FontWeight.w400,
+              ).copyWith(
+                color: scheme.onSurface.withValues(alpha: 0.65),
+                height: 1.5,
+              ),
         ),
-        SizedBox(height: 36)
+        SizedBox(height: 36),
       ],
     );
   }

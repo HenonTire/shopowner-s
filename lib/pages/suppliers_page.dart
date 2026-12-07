@@ -8,6 +8,7 @@ import 'package:shop_manager/theme/app_themes.dart';
 import 'package:shop_manager/models/product.dart';
 import 'package:shop_manager/services/product_repository.dart';
 import 'package:shop_manager/widgets/refresh_error_listener.dart';
+import 'package:shop_manager/widgets/retained_future_builder.dart';
 
 class SuppliersPage extends ConsumerWidget {
   const SuppliersPage({super.key});
@@ -90,8 +91,7 @@ class SuppliersPage extends ConsumerWidget {
                         color: scheme.surface,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color:
-                              scheme.outlineVariant.withValues(alpha: 0.6),
+                          color: scheme.outlineVariant.withValues(alpha: 0.6),
                         ),
                       ),
                       child: const Text(
@@ -1298,85 +1298,106 @@ class _SupplierProductsPanel extends StatelessWidget {
     // final ColorScheme scheme = Theme.of(context).colorScheme;
     final Color mutedTextColor = _mutedTextColor(context);
 
-    return FutureBuilder<List<Product>>(
+    return RetainedFutureBuilder<List<Product>>(
       future: productsFuture,
-      builder: (BuildContext context, AsyncSnapshot<List<Product>> snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return _InfoPanel(
-            title: 'Products',
-            children: const <Widget>[
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: LinearProgressIndicator(minHeight: 4),
-              ),
-            ],
-          );
-        }
-        if (snapshot.hasError) {
-          return _InfoPanel(
-            title: 'Products',
-            children: <Widget>[
-              Text(
-                'Could not load products.',
-                style: AppThemes.poppins(
-                  context,
-                  fontSize: 12,
-                  color: mutedTextColor,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Retry'),
-              ),
-            ],
-          );
-        }
+      builder:
+          (
+            BuildContext context,
+            AsyncSnapshot<List<Product>> snapshot,
+            bool refreshFailed,
+          ) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return _InfoPanel(
+                title: 'Products',
+                children: const <Widget>[
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: LinearProgressIndicator(minHeight: 4),
+                  ),
+                ],
+              );
+            }
+            if (snapshot.hasError && !snapshot.hasData) {
+              return _InfoPanel(
+                title: 'Products',
+                children: <Widget>[
+                  Text(
+                    'Could not load products.',
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 12,
+                      color: mutedTextColor,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              );
+            }
 
-        final List<Product> products = snapshot.data ?? <Product>[];
-        if (products.isEmpty) {
-          return _InfoPanel(
-            title: 'Products',
-            children: <Widget>[
-              Text(
-                'This supplier has no active products yet.',
-                style: AppThemes.poppins(
-                  context,
-                  fontSize: 12,
-                  color: mutedTextColor,
-                ),
-              ),
-            ],
-          );
-        }
+            final List<Product> products = snapshot.data ?? <Product>[];
+            if (products.isEmpty) {
+              return _InfoPanel(
+                title: 'Products',
+                children: <Widget>[
+                  if (refreshFailed)
+                    TextButton.icon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Couldn’t refresh. Retry'),
+                    ),
+                  Text(
+                    'This supplier has no active products yet.',
+                    style: AppThemes.poppins(
+                      context,
+                      fontSize: 12,
+                      color: mutedTextColor,
+                    ),
+                  ),
+                ],
+              );
+            }
 
-        return _InfoPanel(
-          title: 'Products (${products.length})',
-          children: [
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              itemCount: products.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.76,
-              ),
-              itemBuilder: (BuildContext context, int index) {
-                final Product product = products[index];
-                return _ProductGridCard(
-                  product: product,
-                  importing: importingProductIds.contains(product.id),
-                  onImport: () => onImport(product),
-                );
-              },
-            ),
-          ],
-        );
-      },
+            return _InfoPanel(
+              title: 'Products (${products.length})',
+              children: [
+                if (refreshFailed)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Couldn’t refresh. Retry'),
+                    ),
+                  ),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  itemCount: products.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.76,
+                  ),
+                  itemBuilder: (BuildContext context, int index) {
+                    final Product product = products[index];
+                    return _ProductGridCard(
+                      product: product,
+                      importing: importingProductIds.contains(product.id),
+                      onImport: () => onImport(product),
+                    );
+                  },
+                ),
+              ],
+            );
+          },
     );
   }
 }

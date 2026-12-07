@@ -1042,6 +1042,22 @@ class _EarningsPayoutsPageState extends ConsumerState<EarningsPayoutsPage>
               PayoutRequestPayload(amount: amount),
             );
           },
+          onCheckOutcome: (double? amount) async {
+            await _refresh();
+            final PaginatedPayouts latest = await ref.read(
+              payoutsProvider.future,
+            );
+            final double expectedAmount =
+                amount ?? dashboard.summary.availableBalance;
+            final DateTime cutoff = DateTime.now().subtract(
+              const Duration(minutes: 5),
+            );
+            return latest.items.any(
+              (PayoutRecord item) =>
+                  item.requestDate.isAfter(cutoff) &&
+                  (item.amount - expectedAmount).abs() < 0.01,
+            );
+          },
         );
       },
     );
@@ -1211,11 +1227,13 @@ class _PayoutRequestSheet extends StatefulWidget {
     required this.availableBalance,
     required this.availableBalanceLabel,
     required this.onSubmit,
+    required this.onCheckOutcome,
   });
 
   final double availableBalance;
   final String availableBalanceLabel;
   final Future<void> Function(double? amount) onSubmit;
+  final Future<bool> Function(double? amount) onCheckOutcome;
 
   @override
   State<_PayoutRequestSheet> createState() => _PayoutRequestSheetState();
@@ -1225,6 +1243,8 @@ class _PayoutRequestSheetState extends State<_PayoutRequestSheet> {
   late final TextEditingController _amountController;
   bool _submitting = false;
   String? _errorText;
+  bool _outcomeUnknown = false;
+  bool _checkingOutcome = false;
 
   @override
   void initState() {
@@ -1271,8 +1291,38 @@ class _PayoutRequestSheetState extends State<_PayoutRequestSheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _errorText = safeUserMessage(e);
+        _outcomeUnknown = isUnknownMutationOutcome(e);
+        _errorText = _outcomeUnknown
+            ? 'We couldn’t confirm that this went through. Check your payouts before trying again.'
+            : safeUserMessage(e);
       });
+    }
+  }
+
+  Future<void> _refreshAndCheck() async {
+    if (_checkingOutcome) return;
+    final String raw = _amountController.text.trim();
+    final double? amount = raw.isEmpty ? null : double.tryParse(raw);
+    setState(() => _checkingOutcome = true);
+    try {
+      final bool found = await widget.onCheckOutcome(amount);
+      if (!mounted) return;
+      if (found) {
+        Navigator.of(context).pop(true);
+      } else {
+        setState(() {
+          _outcomeUnknown = false;
+          _errorText =
+              'No matching payout request was found. You can try again.';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _errorText = 'Could not refresh payouts. Try checking again.',
+      );
+    } finally {
+      if (mounted) setState(() => _checkingOutcome = false);
     }
   }
 
@@ -1379,6 +1429,20 @@ class _PayoutRequestSheetState extends State<_PayoutRequestSheet> {
                 ),
               ),
             ],
+            if (_outcomeUnknown)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _checkingOutcome ? null : _refreshAndCheck,
+                  icon: _checkingOutcome
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded),
+                  label: const Text('Refresh and check'),
+                ),
+              ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,

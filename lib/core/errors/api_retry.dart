@@ -31,9 +31,10 @@ class ApiRetry {
 }
 
 class ApiHttpClient extends http.BaseClient {
-  ApiHttpClient(this._inner);
+  ApiHttpClient(this._inner, {this.requestTimeout = ApiRetry.requestTimeout});
 
   final http.Client _inner;
+  final Duration requestTimeout;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -47,9 +48,10 @@ class ApiHttpClient extends http.BaseClient {
         final http.Response response = await (() async {
           final http.StreamedResponse streamed = await _inner.send(outgoing);
           return http.Response.fromStream(streamed);
-        })().timeout(ApiRetry.requestTimeout);
+        })().timeout(requestTimeout);
         if (canRetry &&
-            (response.statusCode == 502 ||
+            (response.statusCode == 429 ||
+                response.statusCode == 502 ||
                 response.statusCode == 503 ||
                 response.statusCode == 504) &&
             attempt < maxAttempts - 1) {

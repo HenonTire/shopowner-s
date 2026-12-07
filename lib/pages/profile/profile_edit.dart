@@ -125,6 +125,22 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     );
   }
 
+  Widget _loadFailure(VoidCallback onRetry) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 20),
+    child: Column(
+      children: <Widget>[
+        const Text(
+          'Could not load these details. Your saved information is safe.',
+        ),
+        TextButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Retry'),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -262,6 +278,14 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                                   ),
                                 );
                               }
+                              if (snapshot.hasError) {
+                                return _loadFailure(
+                                  () => setState(() {
+                                    _addressFuture = AddressRepository()
+                                        .fetchMyAddresses();
+                                  }),
+                                );
+                              }
                               final AddressPair pair =
                                   snapshot.data ?? const AddressPair();
                               return AddressEditCard(
@@ -303,6 +327,14 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                                   ),
                                 );
                               }
+                              if (snapshot.hasError) {
+                                return _loadFailure(
+                                  () => setState(() {
+                                    _paymentFuture = PaymentRepository()
+                                        .fetchMyPaymentMethods();
+                                  }),
+                                );
+                              }
                               final PaymentMethods methods =
                                   snapshot.data ?? const PaymentMethods();
                               return PaymentEditCard(
@@ -310,10 +342,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                                     methods.telebirr?.phoneNumber ?? '',
                                 initialPayoutBank:
                                     methods.bank?.providerName ?? '',
-                                initialBankAccount:
-                                    '',
-                                hasExistingBankAccount:
-                                    methods.bank != null,
+                                initialBankAccount: '',
+                                hasExistingBankAccount: methods.bank != null,
                                 isSeller: _isSeller,
                                 onSave:
                                     ({
@@ -333,7 +363,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                                         );
                                       }
                                       await completeShopSetupChecklistItem(
-                                         'payment',
+                                        'payment',
                                       );
                                       _onSaved();
                                     },
@@ -356,6 +386,14 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                                   child: Center(
                                     child: CircularProgressIndicator(),
                                   ),
+                                );
+                              }
+                              if (snapshot.hasError) {
+                                return _loadFailure(
+                                  () => setState(() {
+                                    _deliveryFuture = DeliveryRepository()
+                                        .fetchMyDeliverySettings();
+                                  }),
                                 );
                               }
                               final DeliverySettings settings =
@@ -415,6 +453,15 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                                   child: Center(
                                     child: CircularProgressIndicator(),
                                   ),
+                                );
+                              }
+                              if (snapshot.hasError) {
+                                return _loadFailure(
+                                  () => setState(() {
+                                    _notificationFuture =
+                                        NotificationRepository()
+                                            .fetchMyNotificationSettings();
+                                  }),
                                 );
                               }
                               final NotificationSettings settings =

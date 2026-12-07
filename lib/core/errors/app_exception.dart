@@ -12,6 +12,10 @@ String safeUserMessage(Object error) {
   return 'Something went wrong. Please try again.';
 }
 
+bool isUnknownMutationOutcome(Object error) =>
+    error is AppException &&
+    (error.code == 'NO_CONNECTION' || error.code == 'TIMEOUT');
+
 abstract class AppException implements Exception {
   const AppException({
     required this.userMessage,
